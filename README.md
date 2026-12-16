@@ -61,7 +61,3 @@ No necesita instalación ni dependencias externas. El sonido se genera con Web A
 - Añadir los presets a la progresión.
 - Exportación MIDI e importación posterior: se recuperan `C7(b9)/E` y `F/A` con sus inversiones.
 - Comprobación sintáctica del JavaScript.
-
-## Copia de seguridad
-
-`index_v014_backup.html` conserva el punto de partida con importación/exportación MIDI, antes de añadir la biblioteca de acordes.
