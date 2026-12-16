@@ -1,63 +1,77 @@
-# ChordLab 0.15
+# ChordLab
 
-ChordLab es una aplicación web autocontenida para construir acordes, reconocer su nomenclatura, crear progresiones, seguir la conducción de voces en un pentagrama animado e intercambiar progresiones mediante archivos MIDI.
+**ChordLab** es una aplicación web para construir acordes sobre un pentagrama, reconocer su nomenclatura, crear progresiones y visualizar la conducción de voces mientras suenan.
 
-## Novedades de 0.15: biblioteca de acordes predefinidos
+La aplicación es estática y autocontenida: no necesita servidor propio, base de datos, compilación ni dependencias JavaScript externas. Puede ejecutarse localmente o publicarse directamente con GitHub Pages.
 
-- Nueva **Biblioteca de acordes predefinidos** dentro del constructor.
-- Selección independiente de raíz, tipo de acorde, inversión/bajo y octava de referencia.
-- Catálogo organizado en grupos: triadas/suspendidos/quintas, séptimas/sextas, novenas/alteraciones, oncenas/decimoterceras y voicings incompletos.
-- Incluye los 70 patrones/voicings distintos derivados del catálogo de reconocimiento armónico actual. Se muestran por separado las variantes con notas omitidas, como acordes sin quinta o sin fundamental.
-- El selector de inversión ofrece cada nota real del acorde como posible bajo y genera la nomenclatura slash correspondiente (`F/A`, `C7(b9)/E`, etc.).
-- La octava de referencia permite crear el voicing en el registro deseado. El generador conserva las octavas reales y lo ajusta al rango del editor C0–B8 si hace falta.
-- Puedes **cargar en el constructor** para modificar después las notas, o **añadir directamente a la progresión** con la duración predeterminada seleccionada.
+## Funcionalidades
 
-## Novedades de 0.14: importación y exportación MIDI
+- **Constructor visual de acordes:** añade y elimina notas directamente sobre un pentagrama o utiliza el selector cromático.
+- **Registro amplio y voces duplicadas:** rango de C0 a B8; permite repetir una misma altura en octavas diferentes (por ejemplo, C3, C4 y C5).
+- **Reconocimiento armónico:** identifica tipos habituales de acordes, extensiones y alteraciones, y permite fijar la raíz cuando una colección de notas admite varias interpretaciones.
+- **Inversiones:** detección a partir de la nota real más grave y selección manual del bajo cuando se utiliza el selector cromático. Ejemplos: `F/A`, `C7(b9)/E`.
+- **Biblioteca de acordes:** presets por raíz, tipo, inversión y octava, con opciones para cargarlos en el editor o añadirlos directamente a la progresión.
+- **Progresiones editables:** reordenación de acordes y duración individual de cada uno.
+- **Live Score:** pentagrama animado, etiquetas de acordes, conducción de voces, desplazamiento horizontal automático y seguimiento desde el inicio hasta el final.
+- **Reproducción:** timbres sintetizados, control de tempo y glide entre acordes.
+- **MIDI:** importación de Standard MIDI Files tipo 0 y 1, y exportación de progresiones a MIDI.
 
-- **Importar MIDI:** admite archivos Standard MIDI File tipo 0 y 1 (`.mid` / `.midi`). Agrupa notas con inicios próximos para proponer acordes, mantiene octavas, y asigna una duración a cada grupo.
-- Al importar sobre una progresión existente, permite reemplazarla o añadir el contenido al final.
-- El control de agrupación (0,08 / 0,16 / 0,30 pulsos) permite ajustar cuánto deben aproximarse los ataques para considerarse parte del mismo acorde.
-- **Exportar MIDI:** genera un Standard MIDI File tipo 1 con una pista de tempo/marcadores y otra de notas. Conserva BPM, alturas MIDI, octavas, duraciones y marcadores de texto con la nomenclatura de cada acorde.
-- Si el MIDI de origen cambia de tempo durante el archivo, la importación aproxima la duración real con un tempo único equivalente. Los eventos de percusión y las notas fuera del rango C0–B8 no se convierten en acordes.
+## Ejecutar localmente
 
-## Funciones conservadas
+1. Descarga o clona este repositorio.
+2. Abre `index.html` con una versión reciente de Chrome, Edge o Firefox.
+3. Interactúa con la aplicación. La primera reproducción puede requerir que pulses un control para que el navegador habilite el audio.
 
-- Constructor de acordes directamente sobre el pentagrama y selector cromático alternativo.
-- Reconocimiento de acordes mayores, menores, suspendidos, disminuidos, aumentados, power chords, sextas, séptimas, novenas, oncenas, decimoterceras y alteraciones.
-- Reconocimiento de inversiones automáticas a partir de las octavas del pentagrama y bajo manual para el selector cromático.
-- Notas duplicadas por octava en un mismo acorde; la armonía se reconoce por clases de altura únicas y la inversión por la nota real más grave.
-- Progresiones editables, con reordenación, duración individual y eliminación de acordes.
-- Duraciones: corchea (½ pulso), negra (1), negra con puntillo (1½), blanca (2), blanca con puntillo (3) y redonda (4). Las duraciones importadas desde MIDI también se conservan como valores de pulso reales.
-- Figuras y espacios horizontales proporcionales a la duración.
-- Reproducción sincronizada con BPM, varios timbres sintetizados, glide y seguimiento continuo del pentagrama.
-- Desplazamiento horizontal automático desde el inicio hasta el final de la progresión.
-- Las etiquetas de nomenclatura aparecen encima de cada acorde en el Live Score.
-- Registro del editor C0–B8, pentagrama verticalmente desplazable y selector «Ir a octava».
+No hay `npm install`, proceso de build ni backend.
 
-## Uso
+## Publicar con GitHub Pages
 
-1. Abre `index.html` en una versión reciente de Chrome, Edge o Firefox.
-2. Para crear un acorde desde la biblioteca, selecciona raíz, tipo, inversión y octava; después pulsa **Cargar en el constructor** o **Añadir directamente a la progresión**.
-3. También puedes construirlo manualmente en el pentagrama: elige la octava visible y haz clic en las líneas/espacios para añadir notas. Volver a pulsar una altura exacta elimina solo esa voz.
-4. Para quitar una clase de altura completa, utiliza el selector cromático. Si necesitas una inversión en este método rápido, selecciónala en **Bajo / inversión**.
-5. Ajusta la duración de cada acorde, los BPM, el instrumento y el glide; pulsa **Reproducir y seguir** para ver la progresión en el Live Score.
-6. Usa **Importar MIDI** para cargar una progresión desde un archivo, o **Exportar MIDI** para descargar la secuencia actual.
+El repositorio está preparado para publicar el archivo `index.html` desde la raíz:
 
-No necesita instalación ni dependencias externas. El sonido se genera con Web Audio API; el navegador puede solicitar interacción del usuario para activar el audio. La importación y exportación MIDI se procesan localmente en el navegador.
+1. Sube el contenido del repositorio a GitHub.
+2. Abre **Settings → Pages** en el repositorio.
+3. En **Build and deployment**, selecciona **Deploy from a branch**.
+4. Elige la rama `main` y la carpeta `/(root)`; guarda los cambios.
+5. GitHub Pages publicará la aplicación en la URL que indique esa sección. Para un repositorio normal suele tener el formato `https://USUARIO.github.io/REPOSITORIO/`.
 
-## Alcance y notas musicales
+No se necesita configurar un workflow de compilación porque la aplicación ya está lista para servirse como sitio estático.
 
-- La biblioteca ofrece los tipos y voicings contenidos en el catálogo armónico de ChordLab; no pretende enumerar todas las grafías teóricas posibles ni todas las disposiciones instrumentales.
-- Los acordes con notas omitidas mantienen su raíz teórica seleccionada y pueden mostrar nomenclatura slash cuando el bajo no es la raíz.
-- Algunas colecciones de notas admiten varias interpretaciones armónicas. En esos casos se puede fijar la raíz manualmente.
-- La partitura representa las notas, la duración y una conducción de voces sugerida; no es todavía un editor de partituras editorial ni una transcripción de notación profesional.
-- La importación MIDI propone acordes a partir de ataques simultáneos o próximos. Una línea melódica se importará como una secuencia de grupos de notas, no como una progresión armónica inferida musicalmente.
+## Importación y exportación MIDI
 
-## Pruebas realizadas para 0.15
+- La importación acepta archivos `.mid` y `.midi` de tipo 0 o 1.
+- Las notas con ataques suficientemente próximos se agrupan para proponer acordes. El umbral de agrupación se puede ajustar.
+- Al importar, se puede reemplazar la progresión actual o añadir los acordes al final.
+- La exportación genera un MIDI tipo 1 con tempo, notas, octavas, duraciones y marcadores de texto con la nomenclatura de los acordes.
+- La importación reconstruye una progresión a partir de los eventos MIDI; no pretende inferir por sí sola toda la función armónica de una composición polifónica.
 
-- Navegador Chromium: inicialización de la aplicación y renderizado de la biblioteca.
-- Revisión de los 70 patrones y de todas las opciones de bajo/inversión de cada patrón.
-- Carga y nomenclatura de `C7(b9)/E` y `F/A`.
-- Añadir los presets a la progresión.
-- Exportación MIDI e importación posterior: se recuperan `C7(b9)/E` y `F/A` con sus inversiones.
-- Comprobación sintáctica del JavaScript.
+Los archivos MIDI se procesan en el navegador; la aplicación no los sube a un servicio externo.
+
+## Pruebas automatizadas
+
+Las pruebas de navegador usan Python, pytest y Playwright. Para preparar el entorno:
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
+
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+pytest -q
+```
+
+Las pruebas cubren la carga de la aplicación, la biblioteca de presets, las inversiones `C7(b9)/E` y `F/A`, y el ciclo de exportación/importación MIDI.
+
+## Alcance y limitaciones conocidas
+
+- La biblioteca contiene los tipos y voicings definidos en el catálogo actual; no enumera todas las grafías teóricas ni todas las disposiciones posibles.
+- Algunas colecciones de notas admiten varias interpretaciones armónicas. La raíz manual permite resolver parte de esas ambigüedades.
+- El Live Score representa las notas y una propuesta de conducción de voces. No es todavía un editor de partituras editorial ni una herramienta de grabado musical profesional.
+- Al importar MIDI, los ataques próximos se agrupan en acordes; una línea melódica se convierte en una secuencia de grupos de notas, no en una progresión armónica inferida musicalmente.
+- El glide es una transición sintetizada entre voces; el resultado depende también del timbre elegido y de la disposición de notas.
+
+## Licencia
+
+Este repositorio se publica inicialmente **sin archivo de licencia**. La visibilidad pública de GitHub no concede por sí misma permiso general para reutilizar, modificar o redistribuir el código. Añade una licencia cuando se decida expresamente cómo se quiere compartir el proyecto.

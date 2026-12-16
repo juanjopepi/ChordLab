@@ -1,0 +1,129 @@
+from pathlib import Path
+import shutil
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = ROOT / "index.html"
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as playwright:
+        system_chromium = (
+            shutil.which("chromium")
+            or shutil.which("chromium-browser")
+            or shutil.which("google-chrome")
+        )
+        launch_options = {"headless": True}
+        if system_chromium:
+            launch_options["executable_path"] = system_chromium
+            launch_options["args"] = ["--no-sandbox"]
+        browser = playwright.chromium.launch(**launch_options)
+        yield browser
+        browser.close()
+
+
+def open_app(browser, errors):
+    page = browser.new_page(accept_downloads=True)
+    page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+    page.on(
+        "console",
+        lambda message: errors.append(f"console: {message.text}")
+        if message.type == "error"
+        else None,
+    )
+    page.set_content(HTML.read_text(encoding="utf-8"), wait_until="domcontentloaded")
+    page.wait_for_timeout(100)
+    return page
+
+
+def test_catalogue_and_inversions(browser):
+    errors = []
+    page = open_app(browser, errors)
+
+    options = page.locator("#presetTypeSelect option").all()
+    assert len(options) >= 60
+    assert page.locator("#presetTypeSelect optgroup").count() >= 4
+
+    for option in options:
+        page.locator("#presetTypeSelect").select_option(option.get_attribute("value"))
+        inversion_options = page.locator("#presetInversionSelect option").all()
+        assert len(inversion_options) >= 2
+        for inversion in inversion_options:
+            page.locator("#presetInversionSelect").select_option(
+                inversion.get_attribute("value")
+            )
+            preview = page.locator("#presetPreview").inner_text()
+            assert preview and "|" in preview
+
+    if errors:
+        pytest.fail("Errores del navegador: " + "\n".join(errors))
+
+
+def test_inversion_presets_and_midi_roundtrip(browser, tmp_path):
+    errors = []
+    page = open_app(browser, errors)
+
+    options = page.locator("#presetTypeSelect option").all()
+    c7b9 = next(
+        option
+        for option in options
+        if option.inner_text().startswith(
+            "7(b9) — Séptima dominante con novena bemol"
+        )
+    )
+    page.locator("#presetRootSelect").select_option("0")
+    page.locator("#presetTypeSelect").select_option(c7b9.get_attribute("value"))
+    e_bass = next(
+        option
+        for option in page.locator("#presetInversionSelect option").all()
+        if "E en el bajo" in option.inner_text()
+    )
+    page.locator("#presetInversionSelect").select_option(e_bass.get_attribute("value"))
+    page.locator("#presetOctaveSelect").select_option("4")
+    page.locator("#loadPresetBtn").click()
+    assert page.locator("#chordName").inner_text() == "C7(b9)/E"
+    assert page.locator("#selectedNotes").inner_text().splitlines() == [
+        "E4", "G4", "A♯4", "C5", "C♯5"
+    ]
+    page.locator("#addPresetBtn").click()
+
+    major = next(
+        option
+        for option in options
+        if option.inner_text().startswith("Mayor — Mayor")
+    )
+    page.locator("#presetRootSelect").select_option("5")
+    page.locator("#presetTypeSelect").select_option(major.get_attribute("value"))
+    a_bass = next(
+        option
+        for option in page.locator("#presetInversionSelect option").all()
+        if "A en el bajo" in option.inner_text()
+    )
+    page.locator("#presetInversionSelect").select_option(a_bass.get_attribute("value"))
+    page.locator("#addPresetBtn").click()
+
+    assert [
+        item.inner_text() for item in page.locator(".seq-name").all()
+    ] == ["C7(b9)/E", "F/A"]
+
+    midi_path = tmp_path / "chordlab-roundtrip.mid"
+    with page.expect_download() as download_info:
+        page.locator("#exportMidiBtn").click()
+    download_info.value.save_as(midi_path)
+    midi_bytes = midi_path.read_bytes()
+    assert midi_bytes.startswith(b"MThd")
+    assert midi_bytes.count(b"MTrk") >= 2
+
+    imported = open_app(browser, errors)
+    imported.locator("#midiFileInput").set_input_files(str(midi_path))
+    imported.wait_for_timeout(200)
+    assert [
+        item.inner_text() for item in imported.locator(".seq-name").all()
+    ] == ["C7(b9)/E", "F/A"]
+
+    if errors:
+        pytest.fail("Errores del navegador: " + "\n".join(errors))

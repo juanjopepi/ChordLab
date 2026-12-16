@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10131c" />
+  <title>ChordLab 0.15 — MIDI y biblioteca de acordes</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10131c;
+      --panel: #191e2b;
+      --panel-2: #202738;
+      --panel-3: #252e40;
+      --line: rgba(210, 221, 255, .11);
+      --text: #f2f4fb;
+      --muted: #9aa5bb;
+      --accent: #a78bfa;
+      --accent-2: #66d9c2;
+      --danger: #ff8293;
+      --shadow: 0 18px 55px rgba(0,0,0,.22);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% -10%, rgba(167,139,250,.15), transparent 34rem),
+        radial-gradient(ellipse at 100% 10%, rgba(102,217,194,.08), transparent 32rem),
+        var(--bg);
+    }
+    button, select, input { font: inherit; }
+    button { color: inherit; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 34px 24px 58px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:30px; }
+    .brand { display:flex; align-items:center; gap:14px; }
+    .brand-mark {
+      width:42px; height:42px; border-radius:14px; display:grid; place-items:center;
+      color:#171326; font-size:21px; font-weight:900;
+      background:linear-gradient(135deg, #c4b5fd, #68e1ca);
+      box-shadow:0 8px 28px rgba(167,139,250,.22);
+    }
+    h1 { font-size:22px; letter-spacing:-.04em; margin:0; }
+    .eyebrow { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.16em; margin-bottom:4px; }
+    .header-note { font-size:13px; color:var(--muted); }
+    .layout { display:grid; grid-template-columns:minmax(0, 1.12fr) minmax(320px, .88fr); gap:20px; align-items:start; }
+    .panel { background:linear-gradient(155deg, rgba(30,36,52,.97), rgba(23,28,41,.97)); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); }
+    .builder { padding:25px; }
+    .side { display:grid; gap:20px; }
+    .section-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+    .section-heading h2 { font-size:16px; letter-spacing:-.02em; margin:0 0 5px; }
+    .sub { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+    .tag { border:1px solid var(--line); border-radius:999px; padding:6px 10px; font-size:11px; color:#c5cde0; white-space:nowrap; }
+    .chord-display {
+      margin:23px 0 20px; padding:22px 22px 20px; border:1px solid rgba(167,139,250,.25);
+      border-radius:18px; background:linear-gradient(120deg, rgba(167,139,250,.12), rgba(102,217,194,.055));
+      min-height:140px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+    }
+    .chord-name { font-size:clamp(42px, 7vw, 66px); font-weight:750; letter-spacing:-.065em; line-height:1; overflow-wrap:anywhere; }
+    .chord-description { color:#b9c3d8; font-size:12px; margin-top:10px; }
+    .chord-meta { text-align:right; color:var(--muted); font-size:12px; line-height:1.7; min-width:90px; }
+    .note-list { display:flex; gap:7px; flex-wrap:wrap; margin-top:13px; }
+    .note-pill { border:1px solid rgba(102,217,194,.2); background:rgba(102,217,194,.08); color:#b8f5e8; border-radius:8px; padding:5px 8px; font-size:12px; }
+    .control-row { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:18px 0 22px; }
+    .field { display:flex; flex-direction:column; gap:7px; min-width:145px; }
+    .field label, .minor-label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.11em; }
+    select, input[type="number"] {
+      background:#121724; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; outline:none;
+    }
+    select:focus, button:focus-visible { outline:2px solid rgba(167,139,250,.8); outline-offset:2px; }
+    .notes-heading { display:flex; align-items:center; justify-content:space-between; margin:5px 0 12px; gap:12px; }
+    .notes-heading strong { font-size:13px; }
+    .notes-heading span { font-size:11px; color:var(--muted); }
+    .note-grid { display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:7px; }
+    .note-key {
+      border:1px solid var(--line); border-radius:11px; padding:13px 2px 11px; cursor:pointer;
+      background:#242c3d; min-height:64px; display:flex; flex-direction:column; justify-content:center; align-items:center;
+      transition:transform .14s, background .14s, border-color .14s;
+    }
+    .note-key:hover { transform:translateY(-2px); background:#303a50; }
+    .note-key.black { background:#151b29; }
+    .note-key .note { font-size:14px; font-weight:700; }
+    .note-key .kind { color:#8390a9; font-size:9px; margin-top:4px; }
+    .note-key.selected { background:linear-gradient(150deg, rgba(167,139,250,.32), rgba(102,217,194,.17)); border-color:rgba(190,174,255,.8); box-shadow:inset 0 0 0 1px rgba(167,139,250,.2); }
+    .note-key.selected .kind { color:#d5c9ff; }
+    .builder-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:18px; }
+    .btn { border:1px solid var(--line); border-radius:11px; padding:10px 14px; background:#252e40; cursor:pointer; font-size:12px; font-weight:650; transition:transform .14s, filter .14s, background .14s; }
+    .btn:hover:not(:disabled) { transform:translateY(-1px); filter:brightness(1.12); }
+    .btn:disabled { opacity:.38; cursor:not-allowed; }
+    .btn.primary { color:#181426; border:0; background:linear-gradient(110deg, #c4b5fd, #86e8d4); }
+    .btn.play { background:rgba(102,217,194,.12); border-color:rgba(102,217,194,.27); color:#b9f4e8; }
+    .btn.danger { color:#ffabb5; background:rgba(255,130,147,.08); border-color:rgba(255,130,147,.2); }
+    .side-panel { padding:22px; }
+    .sound-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+    .tempo-row { margin-top:16px; display:flex; align-items:center; gap:12px; }
+    .tempo-row input { flex:1; accent-color:var(--accent); min-width:70px; }
+    .tempo-value { width:48px; text-align:right; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .play-actions { display:flex; gap:8px; margin-top:18px; }
+    .play-actions .btn { flex:1; }
+    .progression-panel { padding:22px; }
+    .progression-empty { border:1px dashed rgba(190,202,229,.2); border-radius:14px; padding:22px 14px; text-align:center; color:var(--muted); font-size:12px; line-height:1.55; margin-top:16px; }
+    .progression-list { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+    .progression-item { display:flex; align-items:center; gap:8px; padding:10px; border-radius:13px; border:1px solid var(--line); background:rgba(14,19,30,.46); }
+    .seq-number { color:#8995ac; font-size:11px; width:19px; text-align:center; }
+    .seq-main { min-width:0; flex:1; cursor:pointer; }
+    .seq-name { font-size:17px; font-weight:750; letter-spacing:-.03em; }
+    .seq-notes { color:var(--muted); font-size:10px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .duration-select { min-width:138px; max-width:160px; padding:7px 8px; font-size:11px; }
+    .mini-actions { display:flex; gap:3px; }
+    .icon-btn { width:27px; height:27px; border:0; border-radius:7px; background:transparent; color:#9ba7bd; cursor:pointer; font-size:14px; }
+    .icon-btn:hover { background:#30394c; color:white; }
+    .icon-btn.remove:hover { color:var(--danger); background:rgba(255,130,147,.1); }
+    .progression-footer { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; }
+    .progression-footer span { font-size:11px; color:var(--muted); }
+    .midi-actions { display:flex; gap:7px; flex-wrap:wrap; justify-content:flex-end; }
+    .midi-actions .btn { padding:8px 10px; font-size:11px; }
+    .midi-status { min-height:16px; margin-top:10px; color:var(--accent-2); font-size:11px; line-height:1.45; }
+    .midi-dialog { width:min(440px,calc(100vw - 28px)); border:1px solid rgba(210,221,255,.16); border-radius:18px; padding:22px; color:var(--text); background:#1b2130; box-shadow:0 24px 80px rgba(0,0,0,.5); }
+    .midi-dialog::backdrop { background:rgba(5,8,14,.72); backdrop-filter:blur(4px); }
+    .midi-dialog h3 { margin:0 0 8px; font-size:17px; }
+    .midi-dialog p { margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
+    .midi-dialog-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+    .midi-dialog-actions .btn { flex:1; min-width:110px; }
+    .preset-library { margin:0 0 20px; padding:16px; border:1px solid rgba(102,217,194,.18); border-radius:16px; background:linear-gradient(125deg,rgba(102,217,194,.055),rgba(167,139,250,.065)); }
+    .preset-library-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:13px; }
+    .preset-library-head strong { display:block; font-size:13px; margin-bottom:4px; }
+    .preset-library-head p { margin:0; color:var(--muted); font-size:11px; line-height:1.45; }
+    .preset-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+    .preset-grid .field { min-width:0; }
+    .preset-grid .field select { width:100%; min-width:0; padding:9px 9px; font-size:12px; }
+    .preset-preview { margin-top:11px; padding:9px 11px; border:1px solid rgba(167,139,250,.16); border-radius:10px; color:#d5c9ff; background:rgba(13,18,29,.35); font-size:11px; line-height:1.5; min-height:36px; overflow-wrap:anywhere; }
+    .preset-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:11px; }
+    .preset-actions .btn { flex:1; min-width:150px; }
+    .status { min-height:18px; color:var(--accent-2); font-size:11px; margin-top:11px; }
+    .footer-note { margin:20px 2px 0; color:#78849a; font-size:11px; line-height:1.6; }
+    .kbd { font-family:ui-monospace, monospace; background:#2a3346; border:1px solid var(--line); border-radius:5px; padding:2px 5px; color:#cbd3e3; }
+    .tracker-panel { padding:22px; margin-bottom:20px; }
+    .score-topline { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px; align-items:stretch; margin-top:18px; }
+    .score-current { min-width:0; border:1px solid rgba(167,139,250,.24); border-radius:16px; padding:15px 18px; background:linear-gradient(120deg,rgba(167,139,250,.12),rgba(102,217,194,.055)); }
+    .score-chord-name { font-size:clamp(34px,5vw,48px); font-weight:800; letter-spacing:-.06em; line-height:1.04; margin-top:5px; }
+    .score-current-notes { margin-top:7px; color:#b9c3d8; font-size:12px; }
+    .score-actions { display:flex; flex-direction:column; gap:8px; min-width:190px; justify-content:center; }
+    .score-actions .btn { width:100%; }
+    .score-status-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:13px; min-height:18px; }
+    .score-status, .score-counter { color:var(--muted); font-size:11px; }
+    .score-viewport { width:100%; overflow-x:auto; overflow-y:hidden; margin-top:12px; border:1px solid var(--line); border-radius:15px; background:linear-gradient(180deg,rgba(12,17,28,.76),rgba(20,25,38,.78)); scrollbar-width:none; scroll-behavior:smooth; }
+    .score-viewport::-webkit-scrollbar { display:none; }
+    .score-svg { display:block; max-width:none; height:auto; min-height:210px; }
+    .score-empty { min-height:190px; display:grid; place-items:center; padding:28px; color:var(--muted); text-align:center; font-size:12px; line-height:1.6; }
+    .score-help { color:#78849a; font-size:10px; line-height:1.55; margin:9px 1px 0; }
+    .staff-line { stroke:rgba(207,218,241,.36); stroke-width:1.15; }
+    .staff-guide { stroke:rgba(207,218,241,.10); stroke-width:1; stroke-dasharray:3 7; }
+    .staff-clef { fill:#d8dced; font-family:Georgia,serif; opacity:.9; }
+    .score-chord-label { fill:#aeb8cc; font-size:13px; font-weight:700; text-anchor:middle; }
+    .score-chord-label.active { fill:#d8caff; }
+    .score-index-label { fill:#77839a; font-size:9px; text-anchor:middle; }
+    .score-path { fill:none; stroke-width:2.3; stroke-linecap:round; opacity:.58; transition:opacity .15s,stroke-width .15s; }
+    .score-path.active { opacity:1; stroke-width:3.3; filter:drop-shadow(0 0 3px rgba(167,139,250,.25)); }
+    .score-notehead { fill:#e7eaf5; stroke:#111725; stroke-width:1.5; }
+    .score-notehead.active { fill:#c6b5ff; stroke:#e7ddff; }
+    .score-notehead.open { fill:#111827; stroke:#e7eaf5; stroke-width:1.8; }
+    .score-duration-dot { fill:#e7eaf5; }
+    .score-flag { fill:none; stroke:#d7deee; stroke-width:1.7; stroke-linecap:round; }
+    .score-stem { stroke:#d7deee; stroke-width:1.4; }
+    .score-accidental { fill:#c8d0e2; font-size:15px; text-anchor:middle; }
+    .score-ledger { stroke:rgba(207,218,241,.52); stroke-width:1.2; }
+    .score-highlight { fill:rgba(167,139,250,.075); stroke:rgba(167,139,250,.14); stroke-width:1; }
+    .score-playhead { stroke:#69e0c7; stroke-width:2; stroke-linecap:round; filter:drop-shadow(0 0 4px rgba(105,224,199,.45)); }
+    .score-marker { fill:#69e0c7; stroke:#e3fff8; stroke-width:1.5; opacity:0; filter:drop-shadow(0 0 4px rgba(105,224,199,.65)); }
+    .score-progress-track { stroke:rgba(207,218,241,.16); stroke-width:3; stroke-linecap:round; }
+    .score-progress-fill { stroke:#69e0c7; stroke-width:3.5; stroke-linecap:round; filter:drop-shadow(0 0 3px rgba(105,224,199,.35)); }
+    .glide-row { display:flex; align-items:center; gap:12px; margin-top:15px; }
+    .glide-row .field { flex:1; min-width:0; }
+    .glide-row input { width:100%; accent-color:var(--accent); }
+    .glide-value { width:42px; text-align:right; color:#d5c9ff; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .staff-builder { margin:2px 0 20px; padding:14px; border:1px solid rgba(167,139,250,.22); border-radius:16px; background:rgba(12,17,28,.48); }
+    .staff-builder-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .staff-builder-top strong { font-size:13px; }
+    .staff-builder-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+    .staff-builder-controls label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+    .staff-builder-controls select { padding:7px 9px; font-size:12px; }
+    .staff-builder-viewport { width:100%; height:390px; overflow-x:auto; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(167,139,250,.55) rgba(210,221,255,.06); border:1px solid rgba(210,221,255,.09); border-radius:12px; background:linear-gradient(180deg,rgba(13,18,29,.92),rgba(22,28,41,.85)); }
+    .staff-builder-viewport::-webkit-scrollbar { width:9px; height:8px; }
+    .staff-builder-viewport::-webkit-scrollbar-thumb { background:rgba(167,139,250,.45); border-radius:99px; }
+    .builder-score-svg { display:block; width:100%; min-width:540px; height:auto; cursor:crosshair; touch-action:pan-x pan-y; }
+    .builder-hit-area { fill:transparent; pointer-events:all; }
+    .builder-hit-area:hover { cursor:crosshair; }
+    .builder-staff-note { fill:#c6b5ff; stroke:#f1eaff; stroke-width:1.35; filter:drop-shadow(0 0 3px rgba(167,139,250,.28)); }
+    .builder-staff-stem { stroke:#e3ddf8; stroke-width:1.5; }
+    .builder-staff-accidental { fill:#d8dced; font-size:18px; text-anchor:middle; }
+    .builder-staff-label { fill:#b8c2d7; font-size:11px; }
+    .builder-staff-clef { fill:#d8dced; font-family:Georgia,serif; opacity:.92; }
+    .builder-staff-hint { color:#8692a9; font-size:10px; line-height:1.5; margin:8px 2px 0; }
+    .builder-empty-label { fill:#8390a9; font-size:12px; text-anchor:middle; }
+    .staff-accidental-chip { color:#d6cbff; border:1px solid rgba(167,139,250,.25); background:rgba(167,139,250,.08); border-radius:7px; padding:4px 7px; font-size:11px; }
+    @media (max-width:640px) {
+      .tracker-panel { padding:18px; }
+      .score-topline { grid-template-columns:1fr; gap:10px; }
+      .score-actions { display:grid; grid-template-columns:1fr 1fr; min-width:0; }
+      .score-actions .btn:first-child { grid-column:1 / -1; }
+    }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } .side { grid-template-columns:1fr 1fr; } }
+    @media (max-width:640px) {
+      .shell { padding:22px 13px 40px; } header { align-items:flex-start; flex-direction:column; margin-bottom:20px; }
+      .builder, .side-panel, .progression-panel { padding:18px; } .side { grid-template-columns:1fr; }
+      .note-grid { grid-template-columns:repeat(6, minmax(0,1fr)); }
+      .chord-display { align-items:flex-start; flex-direction:column; min-height:unset; }
+      .chord-meta { text-align:left; }
+      .sound-row { grid-template-columns:1fr 1fr; }
+      .preset-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">♪</div>
+        <div>
+          <div class="eyebrow">Music theory playground</div>
+          <h1>ChordLab</h1>
+        </div>
+      </div>
+      <div class="header-note">Construye acordes en el pentagrama. Descubre su nombre. Escucha cómo encajan.</div>
+    </header>
+
+    <section class="panel tracker-panel" aria-labelledby="tracker-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="tracker-title">Live Score · Seguimiento de progresión</h2>
+          <p class="sub">Reproduce la progresión que has creado y sigue en el pentagrama el movimiento de cada nota entre acordes.</p>
+        </div>
+        <span class="tag" id="scoreMode">Partitura animada</span>
+      </div>
+      <div class="score-topline">
+        <div class="score-current" aria-live="polite">
+          <div class="minor-label">Acorde actual</div>
+          <div class="score-chord-name" id="liveChordName">—</div>
+          <div class="score-current-notes" id="liveChordNotes">Añade acordes a tu progresión para empezar.</div>
+        </div>
+        <div class="score-actions">
+          <button class="btn primary" id="visualPlayBtn" disabled>▶ Reproducir y seguir</button>
+          <button class="btn" id="visualStopBtn" disabled>■ Detener seguimiento</button>
+        </div>
+      </div>
+      <div class="score-status-row">
+        <span class="score-status" id="scoreStatus" role="status">Tu progresión aparecerá aquí nota a nota.</span>
+        <span class="score-counter" id="scoreCounter">0 / 0 acordes</span>
+      </div>
+      <div class="score-viewport" id="scoreViewport">
+        <div class="score-empty" id="scoreCanvas">Añade acordes a tu progresión. La partitura mostrará sus notas y las líneas de movimiento entre cada una.</div>
+      </div>
+      <p class="score-help">El espacio horizontal y la figura de cada acorde representan su duración real en pulsos. Ajusta la duración de cada elemento en la lista: el pentagrama, el desplazamiento y el audio quedan sincronizados con los BPM.</p>
+    </section>
+
+    <div class="layout">
+      <section class="panel builder" aria-labelledby="builder-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="builder-title">Constructor de acordes</h2>
+            <p class="sub">Selecciona las notas y la nomenclatura se actualizará al instante.</p>
+          </div>
+          <span class="tag">Editor armónico</span>
+        </div>
+
+        <div class="chord-display" aria-live="polite">
+          <div>
+            <div class="minor-label">Acorde detectado</div>
+            <div class="chord-name" id="chordName">—</div>
+            <div class="chord-description" id="chordDescription">Añade una nota para empezar.</div>
+            <div class="note-list" id="selectedNotes"></div>
+          </div>
+          <div class="chord-meta">
+            <div><span id="noteCount">0</span> notas</div>
+            <div id="intervalSummary">—</div>
+          </div>
+        </div>
+
+        <section class="preset-library" aria-labelledby="presetLibraryTitle">
+          <div class="preset-library-head">
+            <div>
+              <strong id="presetLibraryTitle">Biblioteca de acordes predefinidos</strong>
+              <p>Selecciona raíz, tipo, inversión y registro. Se genera un voicing real con octavas y nomenclatura slash.</p>
+            </div>
+            <span class="tag">Catálogo armónico</span>
+          </div>
+          <div class="preset-grid">
+            <div class="field">
+              <label for="presetRootSelect">Raíz</label>
+              <select id="presetRootSelect"></select>
+            </div>
+            <div class="field">
+              <label for="presetTypeSelect">Tipo de acorde</label>
+              <select id="presetTypeSelect"></select>
+            </div>
+            <div class="field">
+              <label for="presetInversionSelect">Inversión / bajo</label>
+              <select id="presetInversionSelect"></select>
+            </div>
+            <div class="field">
+              <label for="presetOctaveSelect">Octava de referencia</label>
+              <select id="presetOctaveSelect"></select>
+            </div>
+          </div>
+          <div class="preset-preview" id="presetPreview" aria-live="polite">Cargando catálogo de acordes…</div>
+          <div class="preset-actions">
+            <button class="btn primary" id="loadPresetBtn" type="button">Cargar en el constructor</button>
+            <button class="btn" id="addPresetBtn" type="button">＋ Añadir directamente a la progresión</button>
+          </div>
+        </section>
+
+        <div class="staff-builder">
+          <div class="staff-builder-top">
+            <strong>Construye el acorde directamente en el pentagrama</strong>
+            <span class="staff-accidental-chip" id="staffNoteCount">0 notas</span>
+          </div>
+          <div class="staff-builder-controls">
+            <label for="staffAccidentalSelect">Alteración al hacer clic</label>
+            <select id="staffAccidentalSelect" aria-label="Alteración para la siguiente nota">
+              <option value="0">♮ Natural</option>
+              <option value="1">♯ Sostenido</option>
+              <option value="-1">♭ Bemol</option>
+            </select>
+            <label for="staffViewSelect">Ir a octava</label>
+            <select id="staffViewSelect" aria-label="Desplazar el pentagrama a una octava">
+              <option value="0">C0–B0</option><option value="1">C1–B1</option><option value="2">C2–B2</option>
+              <option value="3">C3–B3</option><option value="4" selected>C4–B4</option><option value="5">C5–B5</option>
+              <option value="6">C6–B6</option><option value="7">C7–B7</option><option value="8">C8–B8</option>
+            </select>
+            <span class="sub" style="font-size:11px;">Registro disponible: C0–B8 · selecciona una octava para llevarla a la vista</span>
+          </div>
+          <div class="staff-builder-viewport" id="builderStaffViewport">
+            <div id="builderStaffCanvas"></div>
+          </div>
+          <p class="builder-staff-hint">El pentagrama cubre ocho octavas, de C0 a B8. Desplázate verticalmente o usa «Ir a octava» para acceder rápidamente al registro deseado (por ejemplo, D6). Puedes repetir la misma nota en varias octavas; volver a pulsar una altura exacta elimina solo esa voz. Las inversiones se calculan a partir de la nota real más grave.</p>
+        </div>
+
+        <div class="control-row">
+          <div class="field">
+            <label for="rootSelect">Tónica / raíz</label>
+            <select id="rootSelect"><option value="auto">Automática (detectar acorde)</option></select>
+          </div>
+          <div class="field">
+            <label for="bassSelect">Bajo / inversión</label>
+            <select id="bassSelect" aria-label="Nota del bajo para indicar la inversión">
+              <option value="auto">Automático (pentagrama)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="notationSelect">Notación</label>
+            <select id="notationSelect">
+              <option value="sharp">Sostenidos (C♯)</option>
+              <option value="flat">Bemoles (D♭)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="minorStyleSelect">Acordes menores</label>
+            <select id="minorStyleSelect">
+              <option value="suffix">Gm, Gm7</option>
+              <option value="lower">g, g7</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="notes-heading">
+          <strong>Selector cromático alternativo</strong>
+          <span>También puedes seleccionar las 12 notas aquí</span>
+        </div>
+        <div class="note-grid" id="noteGrid" aria-label="Selector de notas"></div>
+
+        <div class="builder-actions">
+          <button class="btn primary" id="addChordBtn" disabled>＋ Añadir a la progresión</button>
+          <button class="btn" id="playCurrentBtn" disabled>▶ Escuchar acorde</button>
+          <button class="btn" id="clearBtn">Limpiar notas</button>
+        </div>
+        <div class="status" id="builderStatus" role="status"></div>
+      </section>
+
+      <aside class="side">
+        <section class="panel side-panel" aria-labelledby="sound-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="sound-title">Sonido y reproducción</h2>
+              <p class="sub">Elige el timbre y ajusta el tempo.</p>
+            </div>
+            <span class="tag">Audio synth</span>
+          </div>
+          <div class="sound-row">
+            <div class="field">
+              <label for="instrumentSelect">Instrumento</label>
+              <select id="instrumentSelect">
+                <option value="piano">Piano suave</option>
+                <option value="electric">Piano eléctrico</option>
+                <option value="organ">Órgano</option>
+                <option value="pad">Synth pad</option>
+                <option value="pluck">Pluck</option>
+                <option value="lead">Synth lead</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="beatsSelect">Duración predeterminada al añadir</label>
+              <select id="beatsSelect">
+                <option value="0.5">Corchea · ½ pulso</option>
+                <option value="1">Negra · 1 pulso</option>
+                <option value="1.5">Negra con puntillo · 1½</option>
+                <option value="2" selected>Blanca · 2 pulsos</option>
+                <option value="3">Blanca con puntillo · 3</option>
+                <option value="4">Redonda · 4 pulsos</option>
+              </select>
+            </div>
+          </div>
+          <div class="tempo-row">
+            <div class="field" style="flex:1; min-width:0;">
+              <label for="tempoSlider">Tempo · BPM</label>
+              <input id="tempoSlider" type="range" min="20" max="300" value="100" />
+            </div>
+            <div class="tempo-value"><span id="tempoValue">100</span></div>
+          </div>
+          <div class="glide-row">
+            <div class="field">
+              <label for="glideSlider">Glide entre acordes · % de duración</label>
+              <input id="glideSlider" type="range" min="0" max="100" step="5" value="35" />
+            </div>
+            <div class="glide-value"><span id="glideValue">35%</span></div>
+          </div>
+          <div class="play-actions">
+            <button class="btn play" id="playProgressionBtn" disabled>▶ Reproducir progresión</button>
+            <button class="btn danger" id="stopBtn" disabled>■ Parar</button>
+          </div>
+          <div class="status" id="audioStatus" role="status">El audio se activa al pulsar reproducir.</div>
+        </section>
+
+        <section class="panel progression-panel" aria-labelledby="progression-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="progression-title">Tu progresión</h2>
+              <p class="sub">Ve construyendo la secuencia acorde a acorde.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+              <span class="tag" id="progressionCount">0 acordes</span>
+              <div class="midi-actions">
+                <button class="btn" id="importMidiBtn" type="button" title="Importar archivo MIDI">↓ Importar MIDI</button>
+                <button class="btn" id="exportMidiBtn" type="button" disabled title="Exportar progresión como MIDI">↑ Exportar MIDI</button>
+              </div>
+            </div>
+          </div>
+          <input id="midiFileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden />
+          <div id="midiStatus" class="midi-status" role="status" aria-live="polite"></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+            <label for="midiClusterSelect" class="minor-label" style="font-size:10px;">Agrupar notas MIDI iniciadas dentro de</label>
+            <select id="midiClusterSelect" style="padding:6px 8px;font-size:11px;">
+              <option value="0.08">0,08 pulsos · preciso</option>
+              <option value="0.16" selected>0,16 pulsos · normal</option>
+              <option value="0.30">0,30 pulsos · flexible</option>
+            </select>
+          </div>
+          <div id="progressionContent">
+            <div class="progression-empty">Todavía no hay acordes.<br />Crea uno y pulsa «Añadir a la progresión».</div>
+          </div>
+          <div class="progression-footer">
+            <span id="progressionHint">Puedes volver a editar cualquier acorde.</span>
+            <button class="btn" id="clearProgressionBtn" disabled>Vaciar</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <p class="footer-note">ChordLab 0.15: biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
+  </main>
+
+  <dialog class="midi-dialog" id="midiImportDialog" aria-labelledby="midiImportDialogTitle">
+    <h3 id="midiImportDialogTitle">Importación MIDI lista</h3>
+    <p id="midiImportSummary">Se ha detectado una progresión en el archivo.</p>
+    <div class="midi-dialog-actions">
+      <button class="btn primary" id="midiReplaceBtn" type="button">Reemplazar</button>
+      <button class="btn" id="midiAppendBtn" type="button">Añadir al final</button>
+      <button class="btn" id="midiCancelBtn" type="button">Cancelar</button>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+      const FLAT_NAMES  = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+      const NATURAL_PCS = new Set([0, 2, 4, 5, 7, 9, 11]);
+      const MAX_PROGRESSION_CHORDS = 128;
+
+      // Biblioteca de sonoridades: intervalos en semitonos desde la raíz.
+      // Los acordes alterados se escriben con b/# en la nomenclatura, por ejemplo C7(b9).
+      const CHORD_TYPES = [
+        { suffix: 'maj13', label: 'Mayor con séptima mayor, novena y sexta', intervals: [0, 2, 4, 7, 9, 11], priority: 150 },
+        { suffix: '13(#11)', label: 'Dominante de decimotercera con oncena aumentada', intervals: [0, 2, 4, 6, 7, 9, 10], priority: 149 },
+        { suffix: '7alt', label: 'Séptima dominante alterada (novenas y quintas alteradas)', intervals: [0, 1, 3, 4, 6, 8, 10], priority: 148 },
+        { suffix: '7(#5,b9)', label: 'Séptima con quinta aumentada y novena bemol', intervals: [0, 1, 4, 8, 10], priority: 147 },
+        { suffix: '7(#5,#9)', label: 'Séptima con quinta y novena aumentadas', intervals: [0, 3, 4, 8, 10], priority: 146 },
+        { suffix: 'maj7(#5)', label: 'Mayor con séptima mayor y quinta aumentada', intervals: [0, 4, 8, 11], priority: 145 },
+        { suffix: 'm13', label: 'Menor de decimotercera', intervals: [0, 2, 3, 7, 9, 10], priority: 148 },
+        { suffix: '13(b9)', label: 'Dominante de decimotercera con novena bemol', intervals: [0, 1, 4, 7, 9, 10], priority: 147 },
+        { suffix: '13', label: 'Dominante de decimotercera', intervals: [0, 2, 4, 7, 9, 10], priority: 146 },
+        { suffix: 'maj11', label: 'Mayor con séptima mayor y oncena', intervals: [0, 2, 4, 5, 7, 11], priority: 145 },
+        { suffix: 'm11', label: 'Menor de oncena', intervals: [0, 2, 3, 5, 7, 10], priority: 144 },
+        { suffix: '11', label: 'Dominante de oncena', intervals: [0, 2, 4, 5, 7, 10], priority: 143 },
+        { suffix: '7(b9,#11)', label: 'Séptima dominante con novena bemol y oncena aumentada', intervals: [0, 1, 4, 6, 7, 10], priority: 142 },
+        { suffix: '7(#9,#11)', label: 'Séptima dominante con novena y oncena aumentadas', intervals: [0, 3, 4, 6, 7, 10], priority: 141 },
+        { suffix: '7(b9,b13)', label: 'Séptima dominante con novena y decimotercera bemoles', intervals: [0, 1, 4, 7, 8, 10], priority: 140 },
+        { suffix: '7(#9,b13)', label: 'Séptima dominante con novena aumentada y decimotercera bemol', intervals: [0, 3, 4, 7, 8, 10], priority: 139 },
+        { suffix: '9(#11)', label: 'Dominante de novena con oncena aumentada', intervals: [0, 2, 4, 6, 7, 10], priority: 138 },
+        { suffix: 'maj9', label: 'Mayor con séptima mayor y novena', intervals: [0, 2, 4, 7, 11], priority: 137 },
+        { suffix: 'm(maj9)', label: 'Menor con séptima mayor y novena', intervals: [0, 2, 3, 7, 11], priority: 136 },
+        { suffix: 'm9', label: 'Menor con séptima y novena', intervals: [0, 2, 3, 7, 10], priority: 135 },
+        { suffix: '9sus4', label: 'Novena suspendida de cuarta', intervals: [0, 2, 5, 7, 10], priority: 134 },
+        { suffix: '7sus2', label: 'Séptima suspendida de segunda', intervals: [0, 2, 7, 10], priority: 133 },
+        { suffix: 'maj7sus4', label: 'Séptima mayor suspendida de cuarta', intervals: [0, 5, 7, 11], priority: 132 },
+        { suffix: '9', label: 'Séptima dominante con novena', intervals: [0, 2, 4, 7, 10], priority: 133 },
+        { suffix: '7(b9)', label: 'Séptima dominante con novena bemol', intervals: [0, 1, 4, 7, 10], priority: 132 },
+        { suffix: '7(#9)', label: 'Séptima dominante con novena aumentada', intervals: [0, 3, 4, 7, 10], priority: 131 },
+        { suffix: '7(#11)', label: 'Séptima dominante con oncena aumentada', intervals: [0, 4, 6, 7, 10], priority: 130 },
+        { suffix: '7(b13)', label: 'Séptima dominante con decimotercera bemol', intervals: [0, 4, 7, 8, 10], priority: 129 },
+        { suffix: '7(b5,b9)', label: 'Séptima con quinta y novena bemoles', intervals: [0, 1, 4, 6, 10], priority: 128 },
+        { suffix: '7(b5,#9)', label: 'Séptima con quinta bemol y novena aumentada', intervals: [0, 3, 4, 6, 10], priority: 127 },
+        { suffix: 'maj7(#11)', label: 'Mayor con séptima mayor y oncena aumentada', intervals: [0, 4, 6, 7, 11], priority: 126 },
+        { suffix: 'm7(b9)', label: 'Menor con séptima y novena bemol', intervals: [0, 1, 3, 7, 10], priority: 125 },
+        { suffix: 'maj7', label: 'Mayor con séptima mayor', intervals: [0, 4, 7, 11], priority: 120 },
+        { suffix: 'm(maj7)', label: 'Menor con séptima mayor', intervals: [0, 3, 7, 11], priority: 119 },
+        { suffix: 'm7', label: 'Menor con séptima menor', intervals: [0, 3, 7, 10], priority: 118 },
+        { suffix: '7', label: 'Séptima dominante', intervals: [0, 4, 7, 10], priority: 119 },
+        { suffix: '7sus4', label: 'Séptima suspendida de cuarta', intervals: [0, 5, 7, 10], priority: 117 },
+        { suffix: 'm7(b5)', label: 'Semidisminuido', intervals: [0, 3, 6, 10], priority: 116 },
+        { suffix: 'dim7', label: 'Disminuido con séptima', intervals: [0, 3, 6, 9], priority: 115 },
+        { suffix: '7(b5)', label: 'Séptima con quinta disminuida', intervals: [0, 4, 6, 10], priority: 114 },
+        { suffix: '7(#5)', label: 'Séptima con quinta aumentada', intervals: [0, 4, 8, 10], priority: 113 },
+        { suffix: '6/9', label: 'Mayor con sexta y novena añadidas', intervals: [0, 2, 4, 7, 9], priority: 112 },
+        { suffix: 'm6/9', label: 'Menor con sexta y novena añadidas', intervals: [0, 2, 3, 7, 9], priority: 111 },
+        { suffix: '6', label: 'Mayor con sexta', intervals: [0, 4, 7, 9], priority: 111 },
+        { suffix: 'm6', label: 'Menor con sexta', intervals: [0, 3, 7, 9], priority: 110 },
+        { suffix: 'add9', label: 'Mayor con novena añadida', intervals: [0, 2, 4, 7], priority: 109 },
+        { suffix: 'm(add9)', label: 'Menor con novena añadida', intervals: [0, 2, 3, 7], priority: 108 },
+        { suffix: 'add11', label: 'Mayor con oncena añadida', intervals: [0, 4, 5, 7], priority: 107 },
+        { suffix: 'm(add11)', label: 'Menor con oncena añadida', intervals: [0, 3, 5, 7], priority: 106 },
+        { suffix: 'sus2', label: 'Suspendido de segunda', intervals: [0, 2, 7], priority: 105 },
+        { suffix: 'sus4', label: 'Suspendido de cuarta', intervals: [0, 5, 7], priority: 104 },
+        { suffix: 'dim', label: 'Disminuido', intervals: [0, 3, 6], priority: 103 },
+        { suffix: 'aug', label: 'Aumentado', intervals: [0, 4, 8], priority: 102 },
+        { suffix: 'm', label: 'Menor', intervals: [0, 3, 7], priority: 101 },
+        { suffix: '', label: 'Mayor', intervals: [0, 4, 7], priority: 100 },
+        { suffix: 'maj9', label: 'Mayor con séptima mayor y novena (sin quinta)', intervals: [0, 2, 4, 11], priority: 116 },
+        { suffix: 'm9', label: 'Menor con séptima y novena (sin quinta)', intervals: [0, 2, 3, 10], priority: 115 },
+        { suffix: '9', label: 'Séptima dominante con novena (sin quinta)', intervals: [0, 2, 4, 10], priority: 114 },
+        { suffix: '7(b9)', label: 'Séptima dominante con novena bemol (sin quinta)', intervals: [0, 1, 4, 10], priority: 113 },
+        { suffix: '7(#9)', label: 'Séptima dominante con novena aumentada (sin quinta)', intervals: [0, 3, 4, 10], priority: 112 },
+        { suffix: 'maj7', label: 'Mayor con séptima mayor (sin quinta)', intervals: [0, 4, 11], priority: 111 },
+        { suffix: 'm7', label: 'Menor con séptima menor (sin quinta)', intervals: [0, 3, 10], priority: 110 },
+        { suffix: '7', label: 'Séptima dominante (sin quinta)', intervals: [0, 4, 10], priority: 109 },
+        { suffix: '7(b9)', label: 'Séptima dominante con novena bemol (sin fundamental)', intervals: [1, 4, 7, 10], priority: 108, rootless: true },
+        { suffix: '7(b9)', label: 'Séptima dominante con novena bemol (voicing sin fundamental ni quinta)', intervals: [1, 4, 10], priority: 107, rootless: true },
+        { suffix: '7', label: 'Séptima dominante (sin fundamental)', intervals: [4, 7, 10], priority: 106, rootless: true },
+        { suffix: 'maj7', label: 'Mayor con séptima mayor (sin fundamental)', intervals: [4, 7, 11], priority: 105, rootless: true },
+        { suffix: 'm7', label: 'Menor con séptima menor (sin fundamental)', intervals: [3, 7, 10], priority: 104, rootless: true },
+        { suffix: '9', label: 'Dominante de novena (sin fundamental)', intervals: [2, 4, 7, 10], priority: 103, rootless: true },
+        { suffix: '5', label: 'Quinta justa / power chord', intervals: [0, 7], priority: 99 }
+      ];
+
+      // Catálogo de presets: conserva por separado los voicings completos,
+      // omisiones de quinta y disposiciones sin fundamental cuando comparten nombre.
+      const PRESET_CHORD_TYPES = (() => {
+        const seen = new Set();
+        return CHORD_TYPES.map((type, sourceIndex) => ({
+          ...type,
+          sourceIndex,
+          intervals: [...type.intervals].sort((a, b) => a - b)
+        })).filter(type => {
+          const key = `${type.suffix}|${type.intervals.join(',')}|${type.rootless === true}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      })();
+
+      const state = {
+        notes: [],            // clases de altura únicas; se usan para reconocer la armonía
+        pitchByPc: {},        // vista de compatibilidad: una altura representativa por clase
+        voices: [],           // notas reales independientes; permite duplicar una clase en varias octavas
+        rootMode: 'auto',
+        progression: [],
+        playing: false,
+        audioContext: null,
+        activeOscillators: new Set(),
+        playbackTimer: null,
+        visualizer: {
+          rafId: 0,
+          startedAt: 0,
+          chordStartMs: [],
+          chordDurationMs: [],
+          totalMs: 0,
+          glideMsBySourceChord: [],
+          currentIndex: 0,
+          xs: [],
+          voiced: [],
+          chords: []
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const noteGrid = $('noteGrid');
+      const noteNames = () => $('notationSelect').value === 'flat' ? FLAT_NAMES : SHARP_NAMES;
+      const selectedRoot = () => {
+        if (!state.notes.length) return null;
+        const chosen = $('rootSelect').value;
+        return chosen === 'auto' ? null : Number(chosen);
+      };
+      const selectedBassOverride = () => {
+        const select = $('bassSelect');
+        if (!select || select.value === 'auto') return null;
+        const pc = Number(select.value);
+        return state.notes.includes(pc) ? pc : null;
+      };
+
+      function normalisePc(pc) { return ((pc % 12) + 12) % 12; }
+      const NATURAL_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const STAFF_LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+      function accidentalOffset(symbol) {
+        if (symbol === '♯' || symbol === '#') return 1;
+        if (symbol === '♭' || symbol === 'b') return -1;
+        return 0;
+      }
+      function pitchDataFromMidi(midi, explicit = false) {
+        const pitchName = noteNames()[normalisePc(midi)];
+        const letter = pitchName.charAt(0);
+        const accidental = pitchName.slice(1);
+        return { midi, letter, accidental, octave: Math.floor(midi / 12) - 1, explicit };
+      }
+      function defaultPitchForPc(pc) {
+        // El selector cromático crea una altura inicial en la octava 4.
+        // El pentagrama puede añadir más instancias de esa misma clase en otras octavas.
+        return pitchDataFromMidi(60 + pc, false);
+      }
+      function pitchLabel(pitch) {
+        return `${pitch.letter}${pitch.accidental || ''}${pitch.octave}`;
+      }
+      function syncPitchModel() {
+        const seenPcs = new Set();
+        const orderedPcs = [];
+        const compatibilityMap = {};
+        state.voices.sort((a, b) => a.midi - b.midi);
+        state.voices.forEach(pitch => {
+          const pc = normalisePc(pitch.midi);
+          if (!seenPcs.has(pc)) { seenPcs.add(pc); orderedPcs.push(pc); }
+          // Para consumidores antiguos se conserva la nota más grave de cada clase.
+          if (!compatibilityMap[pc] || pitch.midi < compatibilityMap[pc].midi) compatibilityMap[pc] = { ...pitch };
+        });
+        state.notes = orderedPcs;
+        state.pitchByPc = compatibilityMap;
+      }
+      function ensurePitchData() {
+        if (!Array.isArray(state.voices)) state.voices = [];
+        // Migra progresiones/estado de versiones anteriores, donde solo existía una nota por clase.
+        if (!state.voices.length && Array.isArray(state.notes) && state.notes.length) {
+          state.voices = state.notes.map(pc => ({ ...(state.pitchByPc[pc] || defaultPitchForPc(pc)) }));
+        } else {
+          const voicePcs = new Set(state.voices.map(pitch => normalisePc(pitch.midi)));
+          (state.notes || []).forEach(pc => {
+            if (!voicePcs.has(Number(pc))) state.voices.push({ ...(state.pitchByPc[pc] || defaultPitchForPc(pc)) });
+          });
+        }
+        syncPitchModel();
+      }
+      function staffYForPitch(pitch, bottomLineY = 480) {
+        const letterIndex = STAFF_LETTERS.indexOf(pitch.letter);
+        const diatonic = pitch.octave * 7 + letterIndex;
+        const e4 = 4 * 7 + 2;
+        return bottomLineY - (diatonic - e4) * 10;
+      }
+      function getIntervalsFromRoot(notes, root) {
+        return notes.map(n => normalisePc(n - root)).sort((a, b) => a - b);
+      }
+      function sameSet(a, b) {
+        return a.length === b.length && a.every((value, i) => value === b[i]);
+      }
+      function formatChordName(root, suffix) {
+        const rootName = noteNames()[root];
+        if ($('minorStyleSelect').value !== 'lower') return rootName + suffix;
+        const minorSuffixes = {
+          'm': '', 'm7': '7', 'm6': '6', 'm9': '9', 'm11': '11', 'm13': '13',
+          'm7(b5)': '7(b5)', 'm7(b9)': '7(b9)', 'm(maj7)': '(maj7)',
+          'm(maj9)': '(maj9)', 'm(add9)': '(add9)', 'm(add11)': '(add11)', 'm6/9': '6/9'
+        };
+        return Object.prototype.hasOwnProperty.call(minorSuffixes, suffix)
+          ? rootName.toLowerCase() + minorSuffixes[suffix]
+          : rootName + suffix;
+      }
+      function getExplicitBassPc(notes, pitchByPc = state.pitchByPc, bassOverridePc = null, pitchVoices = null) {
+        if (!notes.length) return null;
+        // El bajo manual permite indicar inversiones cuando se usa el selector cromático.
+        if (bassOverridePc !== null && bassOverridePc !== undefined && notes.includes(Number(bassOverridePc))) {
+          return normalisePc(Number(bassOverridePc));
+        }
+        // En el pentagrama cada instancia tiene MIDI propio: C3 y C4 son dos voces distintas.
+        if (Array.isArray(pitchVoices) && pitchVoices.length && pitchVoices.every(pitch => pitch && pitch.explicit === true && Number.isFinite(pitch.midi))) {
+          const lowest = pitchVoices.reduce((a, b) => a.midi <= b.midi ? a : b);
+          return normalisePc(lowest.midi);
+        }
+        // Compatibilidad con acordes guardados en versiones anteriores.
+        const pitches = notes.map(pc => pitchByPc && pitchByPc[pc]).filter(Boolean);
+        if (pitches.length !== notes.length || !pitches.every(pitch => pitch.explicit === true && Number.isFinite(pitch.midi))) return null;
+        const lowest = pitches.reduce((a, b) => a.midi <= b.midi ? a : b);
+        return normalisePc(lowest.midi);
+      }
+
+      function inversionDescription(root, bassPc, intervals) {
+        if (bassPc === null || bassPc === root) return '';
+        const bassInterval = normalisePc(bassPc - root);
+        let position = '';
+        if (bassInterval === 3 || bassInterval === 4) position = 'primera inversión';
+        else if (bassInterval === 6 || bassInterval === 7 || bassInterval === 8) position = 'segunda inversión';
+        else if (bassInterval === 10 || bassInterval === 11) position = 'tercera inversión';
+        else position = 'bajo alternativo';
+        return `${position} · ${noteNames()[bassPc]} en el bajo`;
+      }
+
+      function detectDynamicExtension(intervals) {
+        // Reconoce combinaciones de tensiones cuando el voicing no coincide
+        // exactamente con una plantilla cerrada de la biblioteca.
+        const bases = [
+          { intervals: [0, 4, 7, 10], suffix: '7', priority: 90, family: 'dominant' },
+          { intervals: [0, 4, 7, 11], suffix: 'maj7', priority: 88, family: 'major7' },
+          { intervals: [0, 3, 7, 10], suffix: 'm7', priority: 87, family: 'minor7' },
+          { intervals: [0, 3, 6, 10], suffix: 'm7(b5)', priority: 86, family: 'half-dim' },
+          { intervals: [0, 3, 6, 9], suffix: 'dim7', priority: 85, family: 'dim7' },
+          { intervals: [0, 4, 7], suffix: '', priority: 80, family: 'major' },
+          { intervals: [0, 3, 7], suffix: 'm', priority: 79, family: 'minor' },
+          { intervals: [0, 4, 8], suffix: 'aug', priority: 78, family: 'aug' },
+          { intervals: [0, 3, 6], suffix: 'dim', priority: 77, family: 'dim' },
+          { intervals: [0, 5, 7, 10], suffix: '7sus4', priority: 76, family: 'sus' },
+          { intervals: [0, 5, 7], suffix: 'sus4', priority: 75, family: 'sus' },
+          { intervals: [0, 2, 7], suffix: 'sus2', priority: 74, family: 'sus' }
+        ];
+        const candidates = bases.filter(base => base.intervals.every(interval => intervals.includes(interval)));
+        candidates.sort((a, b) => b.intervals.length - a.intervals.length || b.priority - a.priority);
+        for (const base of candidates) {
+          const extras = intervals.filter(interval => !base.intervals.includes(interval));
+          if (!extras.length) continue;
+          const tensions = [];
+          extras.forEach(interval => {
+            if (interval === 1) tensions.push('b9');
+            else if (interval === 2) tensions.push('9');
+            else if (interval === 3 && base.family === 'dominant') tensions.push('#9');
+            else if (interval === 5) tensions.push('11');
+            else if (interval === 6) tensions.push(intervals.includes(7) ? '#11' : 'b5');
+            else if (interval === 8) tensions.push(intervals.includes(7) ? 'b13' : '#5');
+            else if (interval === 9) tensions.push('13');
+            else if (interval === 11 && base.family !== 'major7') tensions.push('maj7');
+          });
+          if (!tensions.length || tensions.length !== extras.length) continue;
+          let suffix = base.suffix;
+          const tensionSet = new Set(tensions);
+          if (base.family === 'dominant' && tensionSet.has('9') && tensionSet.has('11')) suffix = '11';
+          else if (base.family === 'dominant' && tensionSet.has('9') && tensionSet.has('13')) suffix = '13';
+          else if (base.family === 'dominant' && tensionSet.has('9') && tensionSet.size === 1) suffix = '9';
+          else if (base.family === 'major' && tensionSet.has('9') && tensionSet.size === 1) suffix = 'add9';
+          else if (base.family === 'minor' && tensionSet.has('9') && tensionSet.size === 1) suffix = 'm(add9)';
+          else suffix += `(${tensions.join(',')})`;
+          return { suffix, label: `Acorde ${base.family === 'dominant' ? 'dominante' : 'extendido'} con ${tensions.join(', ')}`, priority: base.priority + tensions.length, intervals };
+        }
+        return null;
+      }
+
+      function chordInfo(notes, root, pitchByPc = state.pitchByPc, bassOverridePc = null, pitchVoices = null) {
+        if (!notes.length) return { name: '—', label: 'Añade una nota para empezar.', type: 'empty', root };
+        const names = noteNames();
+        if (notes.length === 1) return { name: names[notes[0]], label: 'Nota seleccionada · añade más notas para formar un acorde.', type: 'note', root: notes[0] };
+
+        const bassPc = getExplicitBassPc(notes, pitchByPc, bassOverridePc, pitchVoices);
+        const rootCandidates = root === null || root === undefined ? Array.from({ length: 12 }, (_, pc) => pc) : [normalisePc(root)];
+        const matches = [];
+        rootCandidates.forEach(candidateRoot => {
+          const intervals = getIntervalsFromRoot(notes, candidateRoot);
+          CHORD_TYPES.forEach(type => {
+            if (type.rootless && (root === null || root === undefined)) return;
+            if (!sameSet(intervals, type.intervals)) return;
+            const bassBonus = bassPc === candidateRoot ? 24 : 0;
+            const firstNoteBonus = bassPc === null && notes[0] === candidateRoot ? 16 : 0;
+            matches.push({ root: candidateRoot, intervals, suffix: type.suffix, label: type.label, priority: type.priority + bassBonus + firstNoteBonus, type: 'exact' });
+          });
+          const dynamic = detectDynamicExtension(intervals);
+          if (dynamic) {
+            matches.push({ root: candidateRoot, intervals, suffix: dynamic.suffix, label: dynamic.label, priority: dynamic.priority + (bassPc === candidateRoot ? 24 : 0) + (bassPc === null && notes[0] === candidateRoot ? 16 : 0), type: 'extended' });
+          }
+        });
+
+        if (matches.length) {
+          matches.sort((a, b) => b.priority - a.priority);
+          const chosen = matches[0];
+          const baseName = formatChordName(chosen.root, chosen.suffix);
+          const hasInversion = bassPc !== null && bassPc !== chosen.root;
+          const slashName = hasInversion ? `/${names[bassPc]}` : '';
+          const inversion = hasInversion ? inversionDescription(chosen.root, bassPc, chosen.intervals) : '';
+          return {
+            name: baseName + slashName,
+            baseName,
+            label: chosen.label + (inversion ? ` · ${inversion}` : ''),
+            type: chosen.type,
+            root: chosen.root,
+            intervals: chosen.intervals,
+            bassPc,
+            inversion,
+            alternatives: matches.slice(1).map(match => formatChordName(match.root, match.suffix))
+          };
+        }
+
+        // Identifica díadas sencillas, también probando todas las raíces posibles.
+        const dyadLabels = {
+          '2': ['(sin 5.ª)', 'Segunda mayor'], '3': ['m(sin 5.ª)', 'Tercera menor'],
+          '4': ['(sin 5.ª)', 'Tercera mayor'], '5': ['sus4(sin 5.ª)', 'Cuarta justa'],
+          '7': ['5', 'Quinta justa'], '10': ['7(sin 3.ª)', 'Séptima menor sin tercera'],
+          '11': ['maj7(sin 3.ª)', 'Séptima mayor sin tercera']
+        };
+        const dyadRoots = root === null || root === undefined ? rootCandidates : [normalisePc(root)];
+        for (const candidateRoot of dyadRoots) {
+          const intervals = getIntervalsFromRoot(notes, candidateRoot);
+          if (intervals.length !== 2 || !intervals.includes(0)) continue;
+          const interval = intervals.find(n => n !== 0);
+          const dyad = dyadLabels[String(interval)];
+          if (!dyad) continue;
+          const dyadName = dyad[0] === 'm(sin 5.ª)' && $('minorStyleSelect').value === 'lower'
+            ? names[candidateRoot].toLowerCase() + '(sin 5.ª)' : names[candidateRoot] + dyad[0];
+          return { name: dyadName, label: dyad[1] + ' · sonoridad incompleta', type: 'partial', root: candidateRoot, intervals, bassPc };
+        }
+
+        const fallbackRoot = root === null || root === undefined ? notes[0] : normalisePc(root);
+        const unresolved = getIntervalsFromRoot(notes, fallbackRoot);
+        return { name: names[fallbackRoot] + '…', label: 'Combinación no identificada con seguridad. Prueba otra tónica o revisa las notas.', type: 'unknown', root: fallbackRoot, intervals: unresolved, bassPc };
+      }
+
+      function chordPitchLabels(chord) {
+        if (chord && Array.isArray(chord.pitchVoices) && chord.pitchVoices.length) {
+          return chord.pitchVoices.slice().sort((a, b) => a.midi - b.midi).map(pitch => pitchLabel(pitch));
+        }
+        return (chord && Array.isArray(chord.notes) ? chord.notes : []).slice().sort((a,b) => a-b).map(pc => noteNames()[pc]);
+      }
+
+      function chordDisplayName(chord) {
+        if (!chord || !Array.isArray(chord.notes)) return '—';
+        const info = chordInfo(
+          chord.notes,
+          chord.root === undefined ? null : chord.root,
+          chord.pitchByPc || {},
+          chord.bassOverridePc === undefined ? null : chord.bassOverridePc,
+          chord.pitchVoices || null
+        );
+        return info.name || chord.detectedName || chord.name || '—';
+      }
+
+      function renderNoteGrid() {
+        const names = noteNames();
+        noteGrid.innerHTML = '';
+        for (let pc = 0; pc < 12; pc++) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'note-key' + (NATURAL_PCS.has(pc) ? '' : ' black') + (state.notes.includes(pc) ? ' selected' : '');
+          button.setAttribute('aria-pressed', String(state.notes.includes(pc)));
+          button.setAttribute('aria-label', (state.notes.includes(pc) ? 'Quitar ' : 'Añadir ') + names[pc]);
+          button.innerHTML = `<span class="note">${names[pc]}</span><span class="kind">${NATURAL_PCS.has(pc) ? 'NATURAL' : 'ALTERADA'}</span>`;
+          button.addEventListener('click', () => toggleNote(pc));
+          noteGrid.appendChild(button);
+        }
+      }
+
+      function renderRootSelect() {
+        const names = noteNames();
+        const previous = $('rootSelect').value;
+        $('rootSelect').innerHTML = '<option value="auto">Automática (detectar acorde)</option>';
+        for (let pc = 0; pc < 12; pc++) {
+          const option = document.createElement('option');
+          option.value = String(pc);
+          option.textContent = names[pc];
+          $('rootSelect').appendChild(option);
+        }
+        $('rootSelect').value = previous === 'auto' || (Number.isInteger(Number(previous)) && Number(previous) >= 0 && Number(previous) < 12) ? previous : 'auto';
+      }
+
+      function renderBassSelect() {
+        const select = $('bassSelect');
+        const previous = select.value;
+        select.innerHTML = '<option value="auto">Automático (pentagrama)</option>';
+        const names = noteNames();
+        state.notes.slice().sort((a, b) => a - b).forEach(pc => {
+          const option = document.createElement('option');
+          option.value = String(pc);
+          option.textContent = `${names[pc]} en el bajo`;
+          select.appendChild(option);
+        });
+        select.value = previous !== 'auto' && state.notes.includes(Number(previous)) ? previous : 'auto';
+      }
+
+      const BUILDER_STAFF = {
+        width: 860,
+        height: 840,
+        topY: 400,
+        bottomY: 480,
+        c4Y: 500,
+        minMidi: 12,  // C0
+        maxMidi: 119  // B8
+      };
+
+      function builderLedgerLines(y, x, bottomY = BUILDER_STAFF.bottomY, topY = BUILDER_STAFF.topY) {
+        const lines = [];
+        for (let ly = bottomY + 20; ly <= y + 1; ly += 20) {
+          lines.push(`<line class="score-ledger" x1="${x-13}" y1="${ly}" x2="${x+13}" y2="${ly}" />`);
+        }
+        for (let ly = topY - 20; ly >= y - 1; ly -= 20) {
+          lines.push(`<line class="score-ledger" x1="${x-13}" y1="${ly}" x2="${x+13}" y2="${ly}" />`);
+        }
+        return lines.join('');
+      }
+
+      function scrollBuilderStaffToOctave(octave, behavior = 'smooth') {
+        const viewport = $('builderStaffViewport');
+        const svg = $('builderStaffSvg');
+        if (!viewport || !svg) return;
+        const scale = svg.getBoundingClientRect().height / BUILDER_STAFF.height;
+        const cY = BUILDER_STAFF.c4Y - (Number(octave) - 4) * 70;
+        const desiredTop = cY * scale - viewport.clientHeight * 0.48;
+        const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+        const top = Math.max(0, Math.min(maxTop, desiredTop));
+        if (behavior === 'auto') viewport.scrollTop = top;
+        else viewport.scrollTo({ top, behavior });
+      }
+
+      function renderBuilderStaff() {
+        ensurePitchData();
+        const viewport = $('builderStaffViewport');
+        const previousScrollTop = viewport ? viewport.scrollTop : 0;
+        const wasInitialized = viewport?.dataset.initialized === 'true';
+        const { width, height, topY, bottomY } = BUILDER_STAFF;
+        const staff = [0,1,2,3,4].map(i => `<line class="staff-line" x1="58" y1="${topY+i*20}" x2="830" y2="${topY+i*20}" />`).join('');
+        const notes = state.voices.map((pitch, voiceIndex) => ({ pitch, voiceIndex }))
+          .sort((a,b) => staffYForPitch(b.pitch, bottomY) - staffYForPitch(a.pitch, bottomY) || a.pitch.midi - b.pitch.midi);
+        const noteMarkup = notes.map((item, index) => {
+          const { pitch, voiceIndex } = item;
+          const y = staffYForPitch(pitch, bottomY);
+          const x = 395 + (index % 2 ? 8 : -8);
+          const accidental = pitch.accidental || '';
+          const accidentalMarkup = accidental ? `<text class="builder-staff-accidental" x="${x-19}" y="${y+6}">${escapeHtml(accidental)}</text>` : '';
+          const noteLabel = pitchLabel(pitch);
+          return `${builderLedgerLines(y,x,bottomY,topY)}${accidentalMarkup}<ellipse class="builder-staff-note" data-midi="${pitch.midi}" data-voice-index="${voiceIndex}" cx="${x}" cy="${y}" rx="8.5" ry="5.8" transform="rotate(-20 ${x} ${y})" /><line class="builder-staff-stem" x1="${x+6}" y1="${y-1}" x2="${x+6}" y2="${y-27}" /><text class="builder-staff-label" x="${x+24}" y="${y+4}">${escapeHtml(noteLabel)}</text>`;
+        }).join('');
+        const empty = state.voices.length ? '' : '<text class="builder-empty-label" x="500" y="490">Haz clic en una línea o espacio para añadir las notas del acorde</text>';
+        const svg = `<svg class="builder-score-svg" id="builderStaffSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pentagrama interactivo con registro de C0 a B8. Haz clic en una altura para añadir una nota."><text class="builder-staff-clef" x="8" y="490" font-size="108">𝄞</text>${staff}<line class="score-ledger" x1="380" y1="500" x2="410" y2="500" />${empty}${noteMarkup}<rect class="builder-hit-area" x="58" y="135" width="772" height="675" /></svg>`;
+        $('builderStaffCanvas').innerHTML = svg;
+        $('staffNoteCount').textContent = `${state.voices.length} ${state.voices.length === 1 ? 'nota' : 'notas'}`;
+        $('builderStaffSvg').addEventListener('click', handleBuilderStaffClick);
+        if (viewport) {
+          if (!wasInitialized) {
+            viewport.dataset.initialized = 'true';
+            requestAnimationFrame(() => scrollBuilderStaffToOctave(Number($('staffViewSelect')?.value || 4), 'auto'));
+          } else {
+            viewport.scrollTop = previousScrollTop;
+          }
+        }
+      }
+
+      function handleBuilderStaffClick(event) {
+        const svg = $('builderStaffSvg');
+        if (!svg) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.height) return;
+        const y = (event.clientY - rect.top) * (BUILDER_STAFF.height / rect.height);
+        const step = Math.round((BUILDER_STAFF.c4Y - y) / 10); // C4 se sitúa en la línea adicional bajo el pentagrama.
+        const diatonic = 4 * 7 + step;
+        const letter = STAFF_LETTERS[((diatonic % 7) + 7) % 7];
+        const octave = Math.floor(diatonic / 7);
+        const accidental = Number($('staffAccidentalSelect').value);
+        const midi = (octave + 1) * 12 + NATURAL_SEMITONES[letter] + accidental;
+        if (midi < BUILDER_STAFF.minMidi || midi > BUILDER_STAFF.maxMidi) {
+          $('builderStatus').textContent = 'El registro disponible va de C0 a B8.';
+          return;
+        }
+        const accidentalSymbol = accidental > 0 ? '♯' : accidental < 0 ? '♭' : '';
+        const nextPitch = { midi, letter, accidental: accidentalSymbol, octave, explicit: true };
+        const existingIndex = state.voices.findIndex(pitch => Number(pitch.midi) === midi);
+
+        if (existingIndex >= 0 && state.voices[existingIndex].explicit === true) {
+          state.voices.splice(existingIndex, 1);
+          $('builderStatus').textContent = `Nota ${letter}${accidentalSymbol}${octave} eliminada.`;
+        } else if (existingIndex >= 0) {
+          state.voices.forEach(pitch => { pitch.explicit = true; });
+          state.voices[existingIndex] = nextPitch;
+          $('builderStatus').textContent = `Nota ${letter}${accidentalSymbol}${octave} fijada en el pentagrama.`;
+        } else {
+          state.voices.forEach(pitch => { pitch.explicit = true; });
+          state.voices.push(nextPitch);
+          $('builderStatus').textContent = `Nota ${letter}${accidentalSymbol}${octave} añadida.`;
+        }
+        syncPitchModel();
+        if (!state.notes.length) {
+          $('rootSelect').value = 'auto';
+          $('bassSelect').value = 'auto';
+        }
+        renderBuilder();
+      }
+
+      function renderBuilder() {
+        ensurePitchData();
+        renderNoteGrid();
+        renderRootSelect();
+        renderBassSelect();
+        renderBuilderStaff();
+        const info = chordInfo(state.notes, selectedRoot(), state.pitchByPc, selectedBassOverride(), state.voices);
+        const root = info.root;
+        $('chordName').textContent = info.name;
+        $('chordDescription').textContent = info.label;
+        $('noteCount').textContent = String(state.voices.length);
+        $('intervalSummary').textContent = state.notes.length > 1 ? getIntervalsFromRoot(state.notes, root).map(n => n + ' st').join(' · ') : '—';
+        $('selectedNotes').innerHTML = '';
+        state.voices.slice().sort((a,b) => a.midi - b.midi).forEach(pitch => {
+          const pill = document.createElement('span');
+          pill.className = 'note-pill';
+          pill.textContent = pitchLabel(pitch);
+          $('selectedNotes').appendChild(pill);
+        });
+        $('addChordBtn').disabled = state.notes.length < 2;
+        $('playCurrentBtn').disabled = state.notes.length < 2;
+      }
+
+      function toggleNote(pc) {
+        if (state.notes.includes(pc)) {
+          // El selector cromático elimina la clase de altura completa, incluidas sus octavas.
+          state.voices = state.voices.filter(pitch => normalisePc(pitch.midi) !== pc);
+          if (!state.voices.length) {
+            $('rootSelect').value = 'auto';
+            $('bassSelect').value = 'auto';
+          }
+        } else {
+          state.voices.push(defaultPitchForPc(pc));
+        }
+        syncPitchModel();
+        renderBuilder();
+        $('builderStatus').textContent = '';
+      }
+
+      function currentChordSnapshot() {
+        const bassOverridePc = selectedBassOverride();
+        const info = chordInfo(state.notes, selectedRoot(), state.pitchByPc, bassOverridePc, state.voices);
+        return {
+          notes: [...state.notes],
+          pitchByPc: Object.fromEntries(state.notes.map(pc => [pc, { ...(state.pitchByPc[pc] || defaultPitchForPc(pc)) }])),
+          pitchVoices: state.voices.map(pitch => ({ ...pitch })),
+          root: info.root,
+          bassPc: info.bassPc ?? null,
+          bassOverridePc,
+          name: info.name,
+          detectedName: info.name,
+          label: info.label,
+          durationBeats: Number($('beatsSelect').value) || 2
+        };
+      }
+
+      function presetTypeGroup(type) {
+        if (type.rootless || /sin quinta|sin fundamental|sin tercera/i.test(type.label)) return 'Voicings incompletos';
+        if (/13|11|maj13|m13/.test(type.suffix) || type.intervals.length >= 6) return 'Oncenas y decimoterceras';
+        if (/9|b9|#9|alt|#11|b13/.test(type.suffix)) return 'Novenas y acordes alterados';
+        if (type.intervals.length >= 4) return 'Séptimas y sextas';
+        return 'Triadas, suspendidos y quintas';
+      }
+
+      function presetTypeLabel(type) {
+        const suffix = type.suffix || 'Mayor';
+        return `${suffix} — ${type.label}`;
+      }
+
+      function renderPresetRoots() {
+        const select = $('presetRootSelect');
+        const previous = select.value;
+        select.innerHTML = '';
+        noteNames().forEach((name, pc) => {
+          const option = document.createElement('option');
+          option.value = String(pc);
+          option.textContent = name;
+          select.appendChild(option);
+        });
+        select.value = previous !== '' && Number.isInteger(Number(previous)) && Number(previous) >= 0 && Number(previous) < 12 ? previous : '0';
+      }
+
+      function renderPresetTypes() {
+        const select = $('presetTypeSelect');
+        const previous = select.value;
+        const groups = new Map();
+        PRESET_CHORD_TYPES.forEach((type, index) => {
+          const group = presetTypeGroup(type);
+          if (!groups.has(group)) groups.set(group, []);
+          groups.get(group).push({ type, index });
+        });
+        const orderedGroups = [
+          'Triadas, suspendidos y quintas',
+          'Séptimas y sextas',
+          'Novenas y acordes alterados',
+          'Oncenas y decimoterceras',
+          'Voicings incompletos'
+        ];
+        select.innerHTML = '';
+        orderedGroups.forEach(groupName => {
+          const entries = groups.get(groupName);
+          if (!entries || !entries.length) return;
+          const group = document.createElement('optgroup');
+          group.label = groupName;
+          entries.forEach(({ type, index }) => {
+            const option = document.createElement('option');
+            option.value = String(index);
+            option.textContent = presetTypeLabel(type);
+            group.appendChild(option);
+          });
+          select.appendChild(group);
+        });
+        if (previous !== '' && Number(previous) >= 0 && Number(previous) < PRESET_CHORD_TYPES.length) {
+          select.value = previous;
+        } else {
+          const majorIndex = PRESET_CHORD_TYPES.findIndex(type => !type.suffix && !type.rootless && sameSet(type.intervals, [0, 4, 7]));
+          select.value = String(majorIndex >= 0 ? majorIndex : (PRESET_CHORD_TYPES[0] ? 0 : ''));
+        }
+      }
+
+      function selectedPresetType() {
+        const index = Number($('presetTypeSelect').value);
+        return PRESET_CHORD_TYPES[index] || PRESET_CHORD_TYPES[0];
+      }
+
+      function selectedPresetRoot() {
+        const root = Number($('presetRootSelect').value);
+        return Number.isInteger(root) ? normalisePc(root) : 0;
+      }
+
+      function renderPresetInversions() {
+        const select = $('presetInversionSelect');
+        const previous = select.value;
+        const type = selectedPresetType();
+        if (!type) { select.innerHTML = ''; return; }
+        const root = selectedPresetRoot();
+        const intervals = [...type.intervals].sort((a, b) => a - b);
+        select.innerHTML = '';
+        intervals.forEach((interval, index) => {
+          const bassName = noteNames()[normalisePc(root + interval)];
+          const option = document.createElement('option');
+          option.value = String(index);
+          let position;
+          if (type.rootless && index === 0) position = 'Voicing sin fundamental';
+          else if (index === 0 && interval === 0) position = 'Posición fundamental';
+          else if (index === 0) position = 'Bajo disponible';
+          else position = `${index}.ª inversión`;
+          option.textContent = `${position} · ${bassName} en el bajo`;
+          select.appendChild(option);
+        });
+        const previousIndex = previous === '' ? -1 : Number(previous);
+        select.value = Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < intervals.length ? previous : '0';
+      }
+
+      function buildPresetVoicing(rootPc, type, bassIndex, rootOctave) {
+        const intervals = [...type.intervals].sort((a, b) => a - b);
+        const safeBassIndex = Math.max(0, Math.min(intervals.length - 1, bassIndex));
+        const rootMidi = (rootOctave + 1) * 12 + rootPc;
+        const base = intervals.map((interval, index) => ({ interval, midi: rootMidi + interval, index }));
+        const rotated = [
+          ...base.slice(safeBassIndex),
+          ...base.slice(0, safeBassIndex).map(item => ({ ...item, midi: item.midi + 12 }))
+        ].sort((a, b) => a.midi - b.midi);
+        let shift = 0;
+        let midis = rotated.map(item => item.midi);
+        // Mantiene todo el voicing dentro del registro soportado C0–B8.
+        while (Math.max(...midis) + shift > BUILDER_STAFF.maxMidi) shift -= 12;
+        while (Math.min(...midis) + shift < BUILDER_STAFF.minMidi) shift += 12;
+        midis = midis.map(midi => midi + shift);
+        return midis.map(midi => pitchDataFromMidi(midi, true));
+      }
+
+      function presetPreviewData() {
+        const type = selectedPresetType();
+        if (!type) return null;
+        const root = selectedPresetRoot();
+        const inversionIndex = Number($('presetInversionSelect').value) || 0;
+        const octave = Number($('presetOctaveSelect').value) || 0;
+        const voices = buildPresetVoicing(root, type, inversionIndex, octave);
+        const bassPc = normalisePc(voices[0].midi);
+        const bassSuffix = bassPc !== root ? `/${noteNames()[bassPc]}` : '';
+        const baseName = formatChordName(root, type.suffix);
+        return {
+          type, root, inversionIndex, octave, voices,
+          name: `${baseName}${bassSuffix}`,
+          voiceLabels: voices.map(pitchLabel)
+        };
+      }
+
+      function renderPresetPreview() {
+        const preview = presetPreviewData();
+        if (!preview) { $('presetPreview').textContent = 'No hay tipos de acorde disponibles.'; return; }
+        const variant = preview.type.rootless ? ' · voicing sin fundamental' : '';
+        $('presetPreview').textContent = `${preview.name}${variant}  |  ${preview.voiceLabels.join(' · ')}`;
+      }
+
+      function renderPresetLibrary() {
+        renderPresetRoots();
+        renderPresetTypes();
+        if (!$('presetOctaveSelect').options.length) {
+          for (let octave = 0; octave <= 8; octave++) {
+            const option = document.createElement('option');
+            option.value = String(octave);
+            option.textContent = `C${octave}–B${octave}`;
+            if (octave === 4) option.selected = true;
+            $('presetOctaveSelect').appendChild(option);
+          }
+        }
+        renderPresetInversions();
+        renderPresetPreview();
+      }
+
+      function applyChordPreset(addToProgression = false) {
+        const preset = presetPreviewData();
+        if (!preset || preset.voices.length < 2) return;
+        if (addToProgression && state.progression.length >= MAX_PROGRESSION_CHORDS) {
+          $('builderStatus').textContent = `Has alcanzado el límite de ${MAX_PROGRESSION_CHORDS} acordes en esta progresión.`;
+          return;
+        }
+        state.voices = preset.voices.map(pitch => ({ ...pitch, explicit: true }));
+        syncPitchModel();
+        $('rootSelect').value = String(preset.root);
+        $('bassSelect').value = 'auto';
+        renderBuilder();
+        const actualName = $('chordName').textContent;
+        if (addToProgression) {
+          const chord = currentChordSnapshot();
+          state.progression.push(chord);
+          renderProgression();
+          requestAnimationFrame(() => scrollScoreToLatestChord('smooth'));
+          $('builderStatus').textContent = `${actualName} añadido directamente a la progresión.`;
+        } else {
+          $('builderStatus').textContent = `${actualName} cargado en el constructor. Puedes modificar sus notas u octavas antes de añadirlo.`;
+        }
+      }
+
+      const RHYTHM_OPTIONS = [
+        { beats: 0.5, label: 'Corchea · ½' },
+        { beats: 1, label: 'Negra · 1' },
+        { beats: 1.5, label: 'Negra con puntillo · 1½' },
+        { beats: 2, label: 'Blanca · 2' },
+        { beats: 3, label: 'Blanca con puntillo · 3' },
+        { beats: 4, label: 'Redonda · 4' }
+      ];
+
+      function chordDurationBeats(chord) {
+        const beats = Number(chord && chord.durationBeats);
+        // MIDI puede contener duraciones que no coinciden con las seis figuras rápidas del editor.
+        // Se conservan como valores de pulso reales en lugar de redondearlas o sustituirlas por una blanca.
+        return Number.isFinite(beats) && beats > 0 ? Math.min(128, Math.max(0.0625, beats)) : 2;
+      }
+
+      function rhythmLabel(beats) {
+        const labels = { 0.5: '½', 1: '1', 1.5: '1½', 2: '2', 3: '3', 4: '4' };
+        if (labels[Number(beats)]) return labels[Number(beats)];
+        return Number(beats).toFixed(2).replace(/\.?0+$/, '');
+      }
+
+      function formatImportedDuration(beats) {
+        return `${rhythmLabel(beats)} pulsos · MIDI`;
+      }
+
+      function buildChordTimeline(chords, bpm) {
+        const secondsPerBeat = 60 / bpm;
+        const durationsBeats = chords.map(chordDurationBeats);
+        const startBeats = [];
+        let totalBeats = 0;
+        durationsBeats.forEach(duration => {
+          startBeats.push(totalBeats);
+          totalBeats += duration;
+        });
+        const durationSeconds = durationsBeats.map(value => value * secondsPerBeat);
+        const startSeconds = startBeats.map(value => value * secondsPerBeat);
+        return { secondsPerBeat, durationsBeats, startBeats, durationSeconds, startSeconds, totalBeats, totalSeconds: totalBeats * secondsPerBeat };
+      }
+
+      function glideForChordDuration(durationSeconds, glidePercent, presetAttack) {
+        const voiceAttack = Math.min(0.34, Math.max(0.11, presetAttack * 1.8));
+        const requestedGlideSeconds = durationSeconds * glidePercent / 100;
+        const minimumHoldSeconds = Math.min(durationSeconds * 0.75, voiceAttack + 0.08);
+        return Math.max(0, Math.min(requestedGlideSeconds, durationSeconds - minimumHoldSeconds));
+      }
+
+      function renderProgression() {
+        if (state.playing) stopPlayback(false);
+        const count = state.progression.length;
+        $('progressionCount').textContent = `${count} ${count === 1 ? 'acorde' : 'acordes'}`;
+        $('playProgressionBtn').disabled = count === 0 || state.playing;
+        $('exportMidiBtn').disabled = count === 0;
+        $('clearProgressionBtn').disabled = count === 0;
+        $('visualPlayBtn').disabled = count === 0 || state.playing;
+        const container = $('progressionContent');
+        container.innerHTML = '';
+        if (!count) {
+          const empty = document.createElement('div');
+          empty.className = 'progression-empty';
+          empty.innerHTML = 'Todavía no hay acordes.<br />Crea uno y pulsa «Añadir a la progresión».';
+          container.appendChild(empty);
+          renderScore();
+          return;
+        }
+        const list = document.createElement('div');
+        list.className = 'progression-list';
+        state.progression.forEach((chord, index) => {
+          const item = document.createElement('div');
+          item.className = 'progression-item';
+          const number = document.createElement('div');
+          number.className = 'seq-number';
+          number.textContent = String(index + 1).padStart(2, '0');
+          const main = document.createElement('div');
+          main.className = 'seq-main';
+          main.tabIndex = 0;
+          main.setAttribute('role', 'button');
+          main.setAttribute('aria-label', `Cargar ${chord.name} en el editor`);
+          const name = document.createElement('div');
+          name.className = 'seq-name';
+          name.textContent = chordDisplayName(chord);
+          const notes = document.createElement('div');
+          notes.className = 'seq-notes';
+          notes.textContent = chordPitchLabels(chord).join(' · ');
+          main.append(name, notes);
+          main.addEventListener('click', () => loadChord(index));
+          main.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); loadChord(index); } });
+          const durationSelect = document.createElement('select');
+          durationSelect.className = 'duration-select';
+          durationSelect.setAttribute('aria-label', `Duración de ${chord.name || `acorde ${index + 1}`}`);
+          RHYTHM_OPTIONS.forEach(option => {
+            const choice = document.createElement('option');
+            choice.value = String(option.beats);
+            choice.textContent = option.label;
+            durationSelect.appendChild(choice);
+          });
+          const actualDuration = chordDurationBeats(chord);
+          if (!RHYTHM_OPTIONS.some(option => Math.abs(option.beats - actualDuration) < 0.00001)) {
+            const importedChoice = document.createElement('option');
+            importedChoice.value = String(actualDuration);
+            importedChoice.textContent = formatImportedDuration(actualDuration);
+            durationSelect.appendChild(importedChoice);
+          }
+          durationSelect.value = String(actualDuration);
+          durationSelect.addEventListener('change', () => {
+            chord.durationBeats = Number(durationSelect.value);
+            renderProgression();
+          });
+          const actions = document.createElement('div');
+          actions.className = 'mini-actions';
+          const up = makeIconButton('↑', 'Subir acorde', () => moveChord(index, -1), index === 0);
+          const down = makeIconButton('↓', 'Bajar acorde', () => moveChord(index, 1), index === count - 1);
+          const remove = makeIconButton('×', 'Eliminar acorde', () => removeChord(index), false, true);
+          actions.append(up, down, remove);
+          item.append(number, main, durationSelect, actions);
+          list.appendChild(item);
+        });
+        container.appendChild(list);
+        renderScore();
+      }
+
+      function makeIconButton(symbol, label, action, disabled, danger = false) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'icon-btn' + (danger ? ' remove' : '');
+        button.textContent = symbol;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.disabled = disabled;
+        button.addEventListener('click', action);
+        return button;
+      }
+
+      function loadChord(index) {
+        const chord = state.progression[index];
+        state.notes = [...chord.notes];
+        state.pitchByPc = { ...(chord.pitchByPc || {}) };
+        state.voices = Array.isArray(chord.pitchVoices) && chord.pitchVoices.length
+          ? chord.pitchVoices.map(pitch => ({ ...pitch }))
+          : chord.notes.map(pc => ({ ...(chord.pitchByPc && chord.pitchByPc[pc] ? chord.pitchByPc[pc] : defaultPitchForPc(pc)) }));
+        ensurePitchData();
+        $('rootSelect').value = String(chord.root);
+        $('beatsSelect').value = String(chordDurationBeats(chord));
+        $('bassSelect').value = 'auto';
+        renderBuilder();
+        // Primero se recrean las opciones disponibles y después se restaura
+        // el bajo manual guardado para esta entrada de la progresión.
+        if (chord.bassOverridePc !== null && chord.bassOverridePc !== undefined && state.notes.includes(Number(chord.bassOverridePc))) {
+          $('bassSelect').value = String(chord.bassOverridePc);
+          renderBuilder();
+        }
+        $('builderStatus').textContent = `${chordDisplayName(chord)} cargado en el editor.`;
+      }
+      function moveChord(index, delta) {
+        const next = index + delta;
+        if (next < 0 || next >= state.progression.length) return;
+        const [item] = state.progression.splice(index, 1);
+        state.progression.splice(next, 0, item);
+        renderProgression();
+      }
+      function removeChord(index) {
+        state.progression.splice(index, 1);
+        renderProgression();
+      }
+
+      function ensureAudioContext() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error('Este navegador no dispone de Web Audio. Prueba con una versión reciente de Chrome, Edge o Firefox.');
+        if (!state.audioContext) state.audioContext = new AudioContextClass();
+        if (state.audioContext.state === 'suspended') return state.audioContext.resume();
+        return Promise.resolve();
+      }
+
+      const PRESETS = {
+        piano:    { wave: 'triangle', attack: 0.008, decay: 0.42, sustain: 0.025, release: 0.35, cutoff: 3600, peak: 0.23 },
+        electric: { wave: 'sine',     attack: 0.012, decay: 0.28, sustain: 0.16,  release: 0.38, cutoff: 5200, peak: 0.25 },
+        organ:    { wave: 'sine',     attack: 0.025, decay: 0.08, sustain: 0.78,  release: 0.12, cutoff: 6200, peak: 0.14 },
+        pad:      { wave: 'sawtooth', attack: 0.30,  decay: 0.28, sustain: 0.55,  release: 0.55, cutoff: 1700, peak: 0.105 },
+        pluck:    { wave: 'triangle', attack: 0.004, decay: 0.19, sustain: 0.012, release: 0.17, cutoff: 4800, peak: 0.26 },
+        lead:     { wave: 'sawtooth', attack: 0.025, decay: 0.12, sustain: 0.58,  release: 0.22, cutoff: 3000, peak: 0.13 }
+      };
+
+      function midiToFrequency(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+      function chordMidis(chord) {
+        const root = chord.root ?? chord.notes[0];
+        if (Array.isArray(chord.pitchVoices) && chord.pitchVoices.length && chord.pitchVoices.every(pitch => pitch && Number.isFinite(pitch.midi))) {
+          return chord.pitchVoices.map(pitch => pitch.midi).sort((a, b) => a - b);
+        }
+        const storedPitches = chord.notes.map(pc => chord.pitchByPc && chord.pitchByPc[pc]);
+        const hasExplicitVoicing = storedPitches.length === chord.notes.length && storedPitches.every(pitch => pitch && pitch.explicit === true && Number.isFinite(pitch.midi));
+        if (hasExplicitVoicing) return storedPitches.map(pitch => pitch.midi).sort((a, b) => a - b);
+        // Compatibilidad: un selector cromático antiguo genera un voicing desde la raíz.
+        const rootMidi = 60 + root;
+        return chord.notes.map(pc => rootMidi + normalisePc(pc - root)).sort((a, b) => a - b);
+      }
+
+      function scheduleTone(frequency, start, duration, presetKey, velocity = 1) {
+        const ctx = state.audioContext;
+        const preset = PRESETS[presetKey] || PRESETS.piano;
+        const oscillator = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        oscillator.type = preset.wave;
+        oscillator.frequency.setValueAtTime(frequency, start);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(preset.cutoff, start);
+        filter.Q.setValueAtTime(0.65, start);
+        oscillator.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        const peak = preset.peak * velocity;
+        const sustainAt = start + preset.attack + preset.decay;
+        const noteOff = start + Math.max(duration, preset.attack + preset.decay + 0.05);
+        const releaseAt = Math.max(start + 0.03, noteOff - preset.release);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(peak, start + preset.attack);
+        gain.gain.setTargetAtTime(Math.max(0.0001, peak * preset.sustain), start + preset.attack, Math.max(0.025, preset.decay / 3));
+        if (releaseAt > sustainAt) gain.gain.setValueAtTime(Math.max(0.0001, peak * preset.sustain), releaseAt);
+        gain.gain.setTargetAtTime(0.0001, noteOff, Math.max(0.025, preset.release / 3));
+
+        state.activeOscillators.add(oscillator);
+        oscillator.onended = () => {
+          state.activeOscillators.delete(oscillator);
+          try { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+        };
+        oscillator.start(start);
+        oscillator.stop(noteOff + preset.release + 0.08);
+      }
+
+      function scheduleChord(chord, start, duration, presetKey) {
+        const midis = chordMidis(chord);
+        // Un pequeño refuerzo de raíz una octava por debajo da cuerpo sin cambiar el acorde.
+        if (midis.length >= 3) scheduleTone(midiToFrequency(midis[0] - 12), start, duration, presetKey, 0.58);
+        midis.forEach((midi, index) => scheduleTone(midiToFrequency(midi), start, duration, presetKey, index === 0 ? 0.9 : 0.72));
+      }
+
+      function closestOctavePitch(baseMidi, referenceMidi) {
+        const candidates = [-24, -12, 0, 12, 24].map(offset => baseMidi + offset).filter(midi => midi >= 12 && midi <= 119);
+        return candidates.reduce((best, midi) => Math.abs(midi - referenceMidi) < Math.abs(best - referenceMidi) ? midi : best, candidates[0] ?? baseMidi);
+      }
+
+      // Construye una conducción de voces sencilla: cada nota busca la nota anterior más cercana,
+      // permitiendo cambios de octava para reducir saltos innecesarios.
+      function buildVoiceLedProgression(chords) {
+        const result = [];
+        let previousMidis = [];
+        chords.forEach((chord, chordIndex) => {
+          const baseMidis = chordMidis(chord);
+          if (chordIndex === 0) {
+            result.push({ midis: baseMidis, transitions: [] });
+            previousMidis = baseMidis;
+            return;
+          }
+          const available = previousMidis.map((midi, index) => ({ midi, index, used: false }));
+          const transitions = [];
+          const midis = baseMidis.map((baseMidi, toIndex) => {
+            if (!available.length) return baseMidi;
+            let bestAt = 0;
+            let bestTarget = closestOctavePitch(baseMidi, available[0].midi);
+            let bestDistance = Math.abs(bestTarget - available[0].midi);
+            for (let i = 1; i < available.length; i++) {
+              const candidate = closestOctavePitch(baseMidi, available[i].midi);
+              const distance = Math.abs(candidate - available[i].midi);
+              if (distance < bestDistance) {
+                bestAt = i;
+                bestTarget = candidate;
+                bestDistance = distance;
+              }
+            }
+            const source = available.splice(bestAt, 1)[0];
+            transitions.push({ fromIndex: source.index, toIndex, fromMidi: source.midi, toMidi: bestTarget });
+            return bestTarget;
+          });
+          result.push({ midis, transitions });
+          previousMidis = midis;
+        });
+        return result;
+      }
+
+      function scheduleToneGlide(fromMidi, toMidi, start, duration, presetKey, glideSeconds, velocity = 0.72) {
+        const ctx = state.audioContext;
+        const preset = PRESETS[presetKey] || PRESETS.piano;
+        const oscillator = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        oscillator.type = preset.wave;
+        const fromFrequency = midiToFrequency(fromMidi);
+        const toFrequency = midiToFrequency(toMidi);
+        oscillator.frequency.setValueAtTime(fromFrequency, start);
+        if (glideSeconds > 0.004 && Math.abs(fromFrequency - toFrequency) > 0.5) {
+          oscillator.frequency.linearRampToValueAtTime(toFrequency, start + Math.min(glideSeconds, duration * 0.92));
+        } else {
+          oscillator.frequency.setValueAtTime(toFrequency, start + 0.002);
+        }
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(preset.cutoff, start);
+        filter.Q.setValueAtTime(0.65, start);
+        oscillator.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        const peak = preset.peak * velocity;
+        const noteOff = start + Math.max(duration, preset.attack + preset.decay + 0.05);
+        const releaseAt = Math.max(start + 0.03, noteOff - preset.release);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(peak, start + preset.attack);
+        gain.gain.setTargetAtTime(Math.max(0.0001, peak * preset.sustain), start + preset.attack, Math.max(0.025, preset.decay / 3));
+        if (releaseAt > start + preset.attack + preset.decay) gain.gain.setValueAtTime(Math.max(0.0001, peak * preset.sustain), releaseAt);
+        gain.gain.setTargetAtTime(0.0001, noteOff, Math.max(0.025, preset.release / 3));
+        state.activeOscillators.add(oscillator);
+        oscillator.onended = () => {
+          state.activeOscillators.delete(oscillator);
+          try { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+        };
+        oscillator.start(start);
+        oscillator.stop(noteOff + preset.release + 0.08);
+      }
+
+      function scheduleGlidingChord(voiceData, chord, start, duration, presetKey, glideSeconds) {
+        const transitionsByTarget = new Map(voiceData.transitions.map(item => [item.toIndex, item]));
+        const midis = voiceData.midis;
+        if (midis.length >= 3) {
+          const bassTransition = voiceData.transitions.find(item => item.toIndex === 0);
+          scheduleToneGlide(bassTransition ? bassTransition.fromMidi - 12 : midis[0] - 12, midis[0] - 12, start, duration, presetKey, glideSeconds, 0.48);
+        }
+        midis.forEach((midi, index) => {
+          const transition = transitionsByTarget.get(index);
+          scheduleToneGlide(transition ? transition.fromMidi : midi, midi, start, duration, presetKey, glideSeconds, index === 0 ? 0.9 : 0.72);
+        });
+      }
+
+      // Convierte las transiciones entre acordes en voces sostenidas. Cada voz mantiene
+      // su oscilador durante toda su trayectoria: cambia de altura sin volver a atacar.
+      function buildVoiceLanes(voiceData) {
+        if (!voiceData.length) return [];
+        const lanes = [];
+        let activeByNote = voiceData[0].midis.map((midi, noteIndex) => {
+          const lane = { startStep: 0, endStep: voiceData.length, points: [{ step: 0, midi }], noteIndex };
+          lanes.push(lane);
+          return lane;
+        });
+
+        for (let step = 1; step < voiceData.length; step++) {
+          const entry = voiceData[step];
+          const nextByNote = new Array(entry.midis.length);
+          const continued = new Set();
+
+          entry.transitions.forEach(transition => {
+            const lane = activeByNote[transition.fromIndex];
+            if (!lane) return;
+            lane.points.push({ step, midi: transition.toMidi });
+            nextByNote[transition.toIndex] = lane;
+            continued.add(lane);
+          });
+
+          activeByNote.forEach(lane => {
+            if (lane && !continued.has(lane)) lane.endStep = step;
+          });
+
+          entry.midis.forEach((midi, noteIndex) => {
+            if (nextByNote[noteIndex]) return;
+            const lane = { startStep: step, endStep: voiceData.length, points: [{ step, midi }], noteIndex };
+            lanes.push(lane);
+            nextByNote[noteIndex] = lane;
+          });
+          activeByNote = nextByNote;
+        }
+
+        activeByNote.forEach(lane => { if (lane) lane.endStep = voiceData.length; });
+        return lanes.filter(lane => lane.points.length && lane.endStep > lane.startStep);
+      }
+
+      function scheduleSustainedVoice(points, startStep, endStep, start, timeline, transitionGlideSecondsByTarget, presetKey, velocity = 0.7, isFinalVoice = false) {
+        if (!points.length || endStep <= startStep) return;
+        const ctx = state.audioContext;
+        const preset = PRESETS[presetKey] || PRESETS.piano;
+        const oscillator = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        const startBeat = timeline.startBeats[startStep] ?? 0;
+        const endBeat = timeline.startBeats[endStep] ?? timeline.totalBeats;
+        const voiceEnd = start + endBeat * timeline.secondsPerBeat;
+        const voiceStart = start + startBeat * timeline.secondsPerBeat;
+        const firstChordSeconds = timeline.durationSeconds[startStep] ?? timeline.secondsPerBeat;
+        const isEnteringVoice = startStep > 0;
+        const firstTransitionGlide = transitionGlideSecondsByTarget[startStep] || 0;
+        const attack = isEnteringVoice
+          ? Math.min(firstChordSeconds * 0.82, Math.max(0.10, Math.min(firstTransitionGlide || 0.34, 0.58)))
+          : Math.min(0.34, Math.max(0.11, preset.attack * 1.8));
+        const release = isFinalVoice
+          ? Math.min(0.90, Math.max(0.68, preset.release * 1.25))
+          : Math.min(0.48, Math.max(0.22, preset.release * 0.82));
+        const peak = preset.peak * velocity * 0.44;
+
+        oscillator.type = preset.wave;
+        oscillator.frequency.setValueAtTime(midiToFrequency(points[0].midi), voiceStart);
+        for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
+          const point = points[pointIndex];
+          const targetBeat = timeline.startBeats[point.step] ?? 0;
+          const glideSeconds = transitionGlideSecondsByTarget[point.step] || 0;
+          const transitionAt = start + targetBeat * timeline.secondsPerBeat - glideSeconds;
+          const fromFrequency = midiToFrequency(points[pointIndex - 1].midi);
+          const toFrequency = midiToFrequency(point.midi);
+          oscillator.frequency.setValueAtTime(fromFrequency, Math.max(voiceStart, transitionAt));
+          if (glideSeconds > 0.004 && Math.abs(fromFrequency - toFrequency) > 0.5) {
+            oscillator.frequency.exponentialRampToValueAtTime(toFrequency, transitionAt + Math.min(glideSeconds, timeline.durationSeconds[point.step - 1] * 0.98));
+          } else {
+            oscillator.frequency.setValueAtTime(toFrequency, transitionAt + 0.002);
+          }
+        }
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.min(preset.cutoff, 4200), voiceStart);
+        filter.Q.setValueAtTime(0.55, voiceStart);
+        oscillator.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        // Un único ataque por voz: cada cambio de acorde modifica la frecuencia,
+        // no vuelve a disparar el envolvente. El último acorde termina con release.
+        gain.gain.setValueAtTime(0.0001, voiceStart);
+        gain.gain.linearRampToValueAtTime(peak, voiceStart + attack);
+        gain.gain.setTargetAtTime(Math.max(0.0001, peak * 0.82), voiceStart + attack, 0.12);
+        gain.gain.setTargetAtTime(0.0001, voiceEnd, Math.max(0.045, release / 3));
+
+        oscillator._chordLabGain = gain;
+        state.activeOscillators.add(oscillator);
+        oscillator.onended = () => {
+          state.activeOscillators.delete(oscillator);
+          try { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+        };
+        oscillator.start(voiceStart);
+        oscillator.stop(voiceEnd + release + 0.08);
+      }
+
+      function scheduleLegatoProgression(voiceData, timeline, start, transitionGlideSecondsByTarget, presetKey) {
+        const chordCount = voiceData.length;
+        const lanes = buildVoiceLanes(voiceData);
+        lanes.forEach((lane, index) => {
+          scheduleSustainedVoice(lane.points, lane.startStep, lane.endStep, start, timeline, transitionGlideSecondsByTarget, presetKey, index === 0 ? 0.78 : 0.66, lane.endStep === chordCount);
+        });
+        // Refuerzo grave continuo siguiendo la fundamental, con idéntico reloj rítmico.
+        const bassPoints = voiceData.map((entry, step) => ({ step, midi: entry.midis[0] - 12 }));
+        if (bassPoints.length && voiceData.every(entry => entry.midis.length >= 3)) {
+          scheduleSustainedVoice(bassPoints, 0, chordCount, start, timeline, transitionGlideSecondsByTarget, presetKey, 0.30, true);
+        }
+        return Math.min(0.90, Math.max(0.68, (PRESETS[presetKey] || PRESETS.piano).release * 1.25));
+      }
+
+      let pendingMidiImport = null;
+
+      function midiSetStatus(message, isError = false) {
+        const node = $('midiStatus');
+        if (!node) return;
+        node.textContent = message;
+        node.style.color = isError ? 'var(--danger)' : 'var(--accent-2)';
+      }
+
+      function midiReadU16(bytes, offset) {
+        return (bytes[offset] << 8) | bytes[offset + 1];
+      }
+      function midiReadU32(bytes, offset) {
+        return ((bytes[offset] * 0x1000000) + (bytes[offset + 1] << 16) + (bytes[offset + 2] << 8) + bytes[offset + 3]) >>> 0;
+      }
+      function midiReadVlq(bytes, cursor, end) {
+        let value = 0;
+        let byte = 0;
+        let count = 0;
+        do {
+          if (cursor.pos >= end || count++ > 4) throw new Error('El archivo MIDI contiene un valor de tiempo no válido.');
+          byte = bytes[cursor.pos++];
+          value = (value << 7) | (byte & 0x7f);
+        } while (byte & 0x80);
+        return value >>> 0;
+      }
+
+      function parseStandardMidi(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const ascii = (offset, length) => String.fromCharCode(...bytes.slice(offset, offset + length));
+        if (bytes.length < 14 || ascii(0, 4) !== 'MThd') throw new Error('El archivo no parece ser un MIDI estándar (.mid o .midi).');
+        const headerLength = midiReadU32(bytes, 4);
+        if (headerLength < 6 || 8 + headerLength > bytes.length) throw new Error('La cabecera MIDI está incompleta.');
+        const format = midiReadU16(bytes, 8);
+        const trackCount = midiReadU16(bytes, 10);
+        const division = midiReadU16(bytes, 12);
+        if (format === 2) throw new Error('Los MIDI tipo 2 contienen secuencias independientes por pista. Exporta el archivo como tipo 0 o tipo 1 para importarlo como una progresión.');
+        if (division & 0x8000) throw new Error('Este MIDI usa temporización SMPTE; ChordLab necesita un MIDI con pulsos por negra (PPQ).');
+        if (!division) throw new Error('La resolución PPQ del archivo MIDI no es válida.');
+
+        let offset = 8 + headerLength;
+        const noteEvents = [];
+        const tempoEvents = [];
+        let parsedTracks = 0;
+
+        for (let trackIndex = 0; trackIndex < trackCount && offset + 8 <= bytes.length; trackIndex++) {
+          const chunkId = ascii(offset, 4);
+          const chunkLength = midiReadU32(bytes, offset + 4);
+          const dataStart = offset + 8;
+          const dataEnd = Math.min(bytes.length, dataStart + chunkLength);
+          offset = dataStart + chunkLength;
+          if (chunkId !== 'MTrk') continue;
+          parsedTracks++;
+
+          const cursor = { pos: dataStart };
+          let tick = 0;
+          let runningStatus = 0;
+          const activeNotes = new Map();
+          const trackNotes = [];
+
+          while (cursor.pos < dataEnd) {
+            tick += midiReadVlq(bytes, cursor, dataEnd);
+            if (cursor.pos >= dataEnd) break;
+            let status = bytes[cursor.pos];
+            if (status & 0x80) {
+              cursor.pos++;
+              if (status < 0xf0) runningStatus = status;
+            } else {
+              status = runningStatus;
+              if (!status) throw new Error('El archivo MIDI contiene datos de canal sin estado previo.');
+            }
+
+            if (status === 0xff) {
+              if (cursor.pos >= dataEnd) break;
+              const metaType = bytes[cursor.pos++];
+              const length = midiReadVlq(bytes, cursor, dataEnd);
+              if (cursor.pos + length > dataEnd) throw new Error('Un evento MIDI está truncado.');
+              if (metaType === 0x51 && length === 3) {
+                const usPerQuarter = (bytes[cursor.pos] << 16) | (bytes[cursor.pos + 1] << 8) | bytes[cursor.pos + 2];
+                if (usPerQuarter > 0) tempoEvents.push({ tick, usPerQuarter, trackIndex });
+              }
+              cursor.pos += length;
+              runningStatus = 0;
+              if (metaType === 0x2f) break;
+              continue;
+            }
+
+            if (status === 0xf0 || status === 0xf7) {
+              const length = midiReadVlq(bytes, cursor, dataEnd);
+              cursor.pos = Math.min(dataEnd, cursor.pos + length);
+              runningStatus = 0;
+              continue;
+            }
+            if (status >= 0xf0) {
+              // Eventos de sistema comunes: los restantes no alteran las notas de la progresión.
+              const systemLength = status === 0xf1 || status === 0xf3 ? 1 : status === 0xf2 ? 2 : 0;
+              cursor.pos = Math.min(dataEnd, cursor.pos + systemLength);
+              runningStatus = 0;
+              continue;
+            }
+
+            const command = status & 0xf0;
+            const channel = status & 0x0f;
+            const dataLength = command === 0xc0 || command === 0xd0 ? 1 : 2;
+            if (cursor.pos + dataLength > dataEnd) throw new Error('Un evento de nota MIDI está incompleto.');
+            const data1 = bytes[cursor.pos++];
+            const data2 = dataLength === 2 ? bytes[cursor.pos++] : 0;
+
+            if (command === 0x90 && data2 > 0) {
+              const key = `${channel}:${data1}`;
+              const event = { startTick: tick, endTick: null, midi: data1, velocity: data2, channel, trackIndex };
+              if (!activeNotes.has(key)) activeNotes.set(key, []);
+              activeNotes.get(key).push(event);
+              trackNotes.push(event);
+            } else if (command === 0x80 || (command === 0x90 && data2 === 0)) {
+              const key = `${channel}:${data1}`;
+              const queue = activeNotes.get(key);
+              if (queue && queue.length) {
+                const event = queue.shift();
+                event.endTick = Math.max(event.startTick + 1, tick);
+                if (!queue.length) activeNotes.delete(key);
+              }
+            }
+          }
+
+          let trackEndTick = tick;
+          activeNotes.forEach(queue => queue.forEach(event => {
+            event.endTick = Math.max(trackEndTick, event.startTick + division);
+          }));
+          noteEvents.push(...trackNotes);
+        }
+
+        if (!parsedTracks) throw new Error('El archivo no contiene pistas MIDI reconocibles.');
+        const sortedTempoEvents = tempoEvents.sort((a, b) => a.tick - b.tick || a.trackIndex - b.trackIndex);
+        const tempoMap = [{ tick: 0, usPerQuarter: 500000 }];
+        sortedTempoEvents.forEach(event => {
+          const existingIndex = tempoMap.findIndex(item => item.tick === event.tick);
+          if (existingIndex >= 0) tempoMap[existingIndex] = { tick: event.tick, usPerQuarter: event.usPerQuarter };
+          else tempoMap.push({ tick: event.tick, usPerQuarter: event.usPerQuarter });
+        });
+        tempoMap.sort((a, b) => a.tick - b.tick);
+
+        function tickToSeconds(targetTick) {
+          let seconds = 0;
+          let previousTick = 0;
+          let currentTempo = 500000;
+          for (const event of tempoMap) {
+            if (event.tick > targetTick) break;
+            if (event.tick > previousTick) {
+              seconds += (event.tick - previousTick) * currentTempo / (division * 1000000);
+              previousTick = event.tick;
+            }
+            currentTempo = event.usPerQuarter;
+          }
+          seconds += Math.max(0, targetTick - previousTick) * currentTempo / (division * 1000000);
+          return seconds;
+        }
+
+        const firstTempo = tempoMap.find(event => event.tick === 0) || tempoMap[0] || { usPerQuarter: 500000 };
+        return {
+          format, trackCount: parsedTracks, ticksPerQuarter: division,
+          noteEvents, tempoMap, tickToSeconds,
+          initialBpm: 60000000 / firstTempo.usPerQuarter
+        };
+      }
+
+      function progressionFromMidi(parsed, targetBpm, groupingBeats) {
+        const inRange = parsed.noteEvents.filter(event => event.channel !== 9 && event.midi >= BUILDER_STAFF.minMidi && event.midi <= BUILDER_STAFF.maxMidi);
+        const outOfRangeCount = parsed.noteEvents.length - inRange.length;
+        inRange.sort((a, b) => a.startTick - b.startTick || a.midi - b.midi);
+        const toleranceTicks = Math.max(1, parsed.ticksPerQuarter * groupingBeats);
+        const groups = [];
+        inRange.forEach(event => {
+          let group = groups[groups.length - 1];
+          if (!group || event.startTick - group.anchorTick > toleranceTicks) {
+            group = { anchorTick: event.startTick, events: [] };
+            groups.push(group);
+          }
+          group.events.push(event);
+        });
+
+        const prepared = groups.map(group => {
+          const unique = new Map();
+          group.events.forEach(event => {
+            const previous = unique.get(event.midi);
+            if (!previous || (event.endTick || 0) > (previous.endTick || 0)) unique.set(event.midi, event);
+          });
+          const voices = [...unique.values()].sort((a, b) => a.midi - b.midi)
+            .map(event => pitchDataFromMidi(event.midi, true));
+          return { startTick: group.anchorTick, events: [...unique.values()], voices, startSeconds: parsed.tickToSeconds(group.anchorTick) };
+        }).filter(group => group.voices.length > 0);
+
+        const chords = prepared.map((group, index) => {
+          const next = prepared[index + 1];
+          const startSeconds = group.startSeconds;
+          let durationSeconds;
+          if (next) {
+            durationSeconds = Math.max(0.001, next.startSeconds - startSeconds);
+          } else {
+            const lastEndTick = Math.max(...group.events.map(event => event.endTick || (event.startTick + parsed.ticksPerQuarter)));
+            durationSeconds = Math.max(0.001, parsed.tickToSeconds(lastEndTick) - startSeconds);
+          }
+          const durationBeats = Math.min(128, Math.max(0.0625, durationSeconds * targetBpm / 60));
+          const notes = [...new Set(group.voices.map(pitch => normalisePc(pitch.midi)))].sort((a, b) => a - b);
+          const pitchByPc = {};
+          group.voices.forEach(pitch => {
+            const pc = normalisePc(pitch.midi);
+            if (!pitchByPc[pc] || pitch.midi < pitchByPc[pc].midi) pitchByPc[pc] = { ...pitch };
+          });
+          const info = chordInfo(notes, null, pitchByPc, null, group.voices);
+          return {
+            notes, pitchByPc, pitchVoices: group.voices.map(pitch => ({ ...pitch })),
+            root: info.root, bassPc: info.bassPc ?? null, bassOverridePc: null,
+            name: info.name, detectedName: info.name, label: info.label,
+            durationBeats
+          };
+        });
+        return { chords, outOfRangeCount, sourceNoteCount: parsed.noteEvents.length, groupedEventCount: prepared.length };
+      }
+
+      function midiEncodeVlq(input) {
+        let value = Math.max(0, Math.floor(input));
+        let buffer = value & 0x7f;
+        while ((value = Math.floor(value / 128)) > 0) {
+          buffer <<= 8;
+          buffer |= ((value & 0x7f) | 0x80);
+        }
+        const output = [];
+        while (true) {
+          output.push(buffer & 0xff);
+          if (buffer & 0x80) buffer >>= 8;
+          else break;
+        }
+        return output;
+      }
+      function midiMetaEvent(type, data) {
+        return [0xff, type, ...midiEncodeVlq(data.length), ...data];
+      }
+      function midiAscii(text) { return [...new TextEncoder().encode(text)]; }
+      function midiU32(value) {
+        return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];
+      }
+      function midiChunk(id, data) {
+        return [...midiAscii(id), ...midiU32(data.length), ...data];
+      }
+      function midiEncodeTrack(events, endTick) {
+        events.sort((a, b) => a.tick - b.tick || a.priority - b.priority);
+        const bytes = [];
+        let previousTick = 0;
+        events.forEach(event => {
+          const tick = Math.max(previousTick, Math.round(event.tick));
+          bytes.push(...midiEncodeVlq(tick - previousTick), ...event.bytes);
+          previousTick = tick;
+        });
+        const finalTick = Math.max(previousTick, Math.round(endTick));
+        bytes.push(...midiEncodeVlq(finalTick - previousTick), 0xff, 0x2f, 0x00);
+        return bytes;
+      }
+
+      function buildMidiExportBytes(chords, bpm) {
+        const ppq = 480;
+        const microsPerQuarter = Math.max(1, Math.min(0xffffff, Math.round(60000000 / bpm)));
+        const tempoData = [(microsPerQuarter >> 16) & 255, (microsPerQuarter >> 8) & 255, microsPerQuarter & 255];
+        const conductorEvents = [
+          { tick: 0, priority: -2, bytes: midiMetaEvent(0x03, midiAscii('ChordLab Tempo')) },
+          { tick: 0, priority: -1, bytes: midiMetaEvent(0x51, tempoData) },
+          { tick: 0, priority: 0, bytes: midiMetaEvent(0x58, [4, 2, 24, 8]) }
+        ];
+        const noteEvents = [{ tick: 0, priority: -2, bytes: midiMetaEvent(0x03, midiAscii('ChordLab Chords')) }];
+        let cursorBeats = 0;
+        chords.forEach(chord => {
+          const startTick = Math.round(cursorBeats * ppq);
+          const durationBeats = chordDurationBeats(chord);
+          const endTick = Math.max(startTick + 1, Math.round((cursorBeats + durationBeats) * ppq));
+          const markerName = chordDisplayName(chord) || 'Acorde';
+          noteEvents.push({ tick: startTick, priority: -1, bytes: midiMetaEvent(0x06, midiAscii(markerName)) });
+          const pitches = chordMidis(chord).filter(midi => Number.isInteger(midi) && midi >= 0 && midi <= 127);
+          pitches.forEach(midi => {
+            noteEvents.push({ tick: startTick, priority: 1, bytes: [0x90, midi, 88] });
+            noteEvents.push({ tick: endTick, priority: 0, bytes: [0x80, midi, 0] });
+          });
+          cursorBeats += durationBeats;
+        });
+        const conductorEnd = Math.round(cursorBeats * ppq);
+        const noteTrackEnd = conductorEnd;
+        const conductorTrack = midiEncodeTrack(conductorEvents, conductorEnd);
+        const notesTrack = midiEncodeTrack(noteEvents, noteTrackEnd);
+        const header = [...midiAscii('MThd'), ...midiU32(6), 0, 1, 0, 2, (ppq >> 8) & 255, ppq & 255];
+        return new Uint8Array([...header, ...midiChunk('MTrk', conductorTrack), ...midiChunk('MTrk', notesTrack)]);
+      }
+
+      function downloadMidiFile() {
+        if (!state.progression.length) {
+          midiSetStatus('Añade al menos un acorde antes de exportar.', true);
+          return;
+        }
+        try {
+          const bpm = Number($('tempoSlider').value) || 100;
+          const bytes = buildMidiExportBytes(state.progression, bpm);
+          const blob = new Blob([bytes], { type: 'audio/midi' });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          const date = new Date().toISOString().slice(0, 10);
+          anchor.href = url;
+          anchor.download = `ChordLab_Progresion_${date}.mid`;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          const totalBeats = state.progression.reduce((sum, chord) => sum + chordDurationBeats(chord), 0);
+          midiSetStatus(`MIDI exportado: ${state.progression.length} eventos de acorde · ${bpm} BPM · ${totalBeats.toFixed(2).replace(/\.?0+$/, '')} pulsos. Incluye notas, duraciones, tempo y marcadores con la nomenclatura.`);
+        } catch (error) {
+          midiSetStatus(`No se pudo exportar el MIDI: ${error.message}`, true);
+        }
+      }
+
+      function applyPendingMidiImport(mode) {
+        if (!pendingMidiImport) return;
+        const imported = pendingMidiImport;
+        const additionCount = mode === 'append' ? state.progression.length + imported.chords.length : imported.chords.length;
+        if (additionCount > MAX_PROGRESSION_CHORDS) {
+          midiSetStatus(`No se ha importado: el límite actual es ${MAX_PROGRESSION_CHORDS} acordes. Reemplaza la progresión o reduce el MIDI.`, true);
+          return;
+        }
+        state.progression = mode === 'append'
+          ? [...state.progression, ...imported.chords]
+          : imported.chords;
+        $('tempoSlider').value = String(imported.bpm);
+        $('tempoValue').textContent = String(imported.bpm);
+        renderProgression();
+        const viewport = $('scoreViewport');
+        if (viewport) viewport.scrollLeft = 0;
+        const action = mode === 'append' ? 'añadidos al final' : 'importados';
+        let detail = `${imported.chords.length} acordes ${action} desde «${imported.filename}» · ${imported.bpm} BPM.`;
+        if (imported.outOfRangeCount) detail += ` ${imported.outOfRangeCount} notas fuera del rango C0–B8 o de percusión se han omitido.`;
+        if (imported.truncated) detail += ` Se han importado los primeros ${MAX_PROGRESSION_CHORDS} eventos por el límite de la aplicación.`;
+        if (imported.tempoChanges > 0) detail += ' El tempo original cambiaba durante el archivo; se ha conservado la duración real aproximada usando un tempo único equivalente.';
+        midiSetStatus(detail);
+        pendingMidiImport = null;
+        const dialog = $('midiImportDialog');
+        if (dialog.open) dialog.close();
+      }
+
+      async function handleMidiFile(file) {
+        if (!file) return;
+        midiSetStatus(`Leyendo «${file.name}»…`);
+        try {
+          const parsed = parseStandardMidi(await file.arrayBuffer());
+          const bpm = Math.max(20, Math.min(300, Math.round(parsed.initialBpm)));
+          const groupingBeats = Number($('midiClusterSelect').value) || 0.16;
+          const converted = progressionFromMidi(parsed, bpm, groupingBeats);
+          if (!converted.chords.length) throw new Error('No se han encontrado notas dentro del rango C0–B8. Comprueba que el archivo contiene pistas melódicas o armónicas y no solo percusión.');
+          const truncated = converted.chords.length > MAX_PROGRESSION_CHORDS;
+          const chords = converted.chords.slice(0, MAX_PROGRESSION_CHORDS);
+          const tempoChanges = parsed.tempoMap.filter(event => event.tick > 0).length;
+          pendingMidiImport = {
+            chords, bpm, filename: file.name,
+            outOfRangeCount: converted.outOfRangeCount,
+            truncated, tempoChanges
+          };
+          $('midiImportSummary').textContent = `${file.name}: ${converted.sourceNoteCount} eventos de nota, ${converted.groupedEventCount} posiciones agrupadas y ${chords.length} eventos de acorde. Tempo inicial: ${bpm} BPM. Puedes reemplazar la progresión actual o añadir el MIDI al final.`;
+          if (!state.progression.length) {
+            applyPendingMidiImport('replace');
+          } else {
+            const appendButton = $('midiAppendBtn');
+            appendButton.disabled = state.progression.length + chords.length > MAX_PROGRESSION_CHORDS;
+            appendButton.title = appendButton.disabled ? 'No cabe en el límite de acordes; reemplaza la progresión.' : 'Añadir después de los acordes actuales';
+            $('midiReplaceBtn').disabled = false;
+            $('midiImportDialog').showModal();
+          }
+        } catch (error) {
+          pendingMidiImport = null;
+          midiSetStatus(error.message || 'No se pudo leer el archivo MIDI.', true);
+        } finally {
+          $('midiFileInput').value = '';
+        }
+      }
+
+      function setPlaybackButtons(playing) {
+        $('stopBtn').disabled = !playing;
+        $('visualStopBtn').disabled = !playing || state.visualizer.chords.length === 0;
+        $('visualPlayBtn').disabled = state.progression.length === 0 || playing;
+        $('playProgressionBtn').disabled = state.progression.length === 0 || playing;
+      }
+
+      async function playSequence(chords, statusLabel) {
+        if (!chords.length) return;
+        stopPlayback(false);
+        try {
+          await ensureAudioContext();
+        } catch (error) {
+          $('audioStatus').textContent = error.message;
+          $('scoreStatus').textContent = 'No se pudo iniciar el audio.';
+          return;
+        }
+        const ctx = state.audioContext;
+        const bpm = Number($('tempoSlider').value);
+        const glidePercent = Number($('glideSlider').value);
+        const preset = $('instrumentSelect').value;
+        const presetAttack = (PRESETS[preset] || PRESETS.piano).attack;
+        const shouldTrackProgression = chords === state.progression;
+        const snapshots = chords.map(chord => ({
+          ...chord,
+          notes: [...chord.notes],
+          pitchVoices: Array.isArray(chord.pitchVoices) ? chord.pitchVoices.map(pitch => ({ ...pitch })) : chord.pitchVoices,
+          durationBeats: chordDurationBeats(chord)
+        }));
+        const timeline = buildChordTimeline(snapshots, bpm);
+        const glideSecondsBySourceChord = timeline.durationSeconds.map((duration, index) =>
+          index < snapshots.length - 1 ? glideForChordDuration(duration, glidePercent, presetAttack) : 0
+        );
+        const transitionGlideSecondsByTarget = snapshots.map((_, index) => index === 0 ? 0 : glideSecondsBySourceChord[index - 1]);
+        const start = ctx.currentTime + 0.07;
+        const voiced = buildVoiceLedProgression(snapshots);
+        state.playing = true;
+        state.visualizer = {
+          rafId: 0,
+          startedAt: performance.now() + 70,
+          chordStartMs: timeline.startSeconds.map(value => value * 1000),
+          chordDurationMs: timeline.durationSeconds.map(value => value * 1000),
+          totalMs: timeline.totalSeconds * 1000,
+          glideMsBySourceChord: glideSecondsBySourceChord.map(value => value * 1000),
+          currentIndex: 0,
+          xs: [],
+          endX: 0,
+          voiced,
+          chords: shouldTrackProgression ? snapshots : []
+        };
+        const finalTailSeconds = scheduleLegatoProgression(voiced, timeline, start, transitionGlideSecondsByTarget, preset);
+        $('audioStatus').textContent = `${statusLabel} · ${bpm} BPM · ${presetLabel(preset)} · ${snapshots.length} acordes · ${timeline.totalBeats} pulsos · Glide ${glidePercent}%`;
+        if (shouldTrackProgression) $('scoreStatus').textContent = `Reproduciendo · ${snapshots.length} acordes · ${timeline.totalBeats} pulsos · Glide ${glidePercent}%`;
+        setPlaybackButtons(true);
+        if (shouldTrackProgression) {
+          renderScore();
+          const viewport = $('scoreViewport');
+          if (viewport) {
+            viewport.style.scrollBehavior = 'auto';
+            viewport.scrollLeft = 0;
+          }
+          updateScorePosition(0, 0, state.visualizer.xs[0] || 120, -1);
+          state.visualizer.rafId = requestAnimationFrame(visualizerFrame);
+        }
+        state.playbackTimer = window.setTimeout(() => {
+          finishPlayback();
+        }, (timeline.totalSeconds + finalTailSeconds + 0.12) * 1000);
+      }
+
+      function presetLabel(key) {
+        return ({ piano: 'Piano suave', electric: 'Piano eléctrico', organ: 'Órgano', pad: 'Synth pad', pluck: 'Pluck', lead: 'Synth lead' })[key] || key;
+      }
+
+      function stopPlayback(showStatus = true) {
+        if (state.playbackTimer) {
+          window.clearTimeout(state.playbackTimer);
+          state.playbackTimer = null;
+        }
+        if (state.visualizer.rafId) cancelAnimationFrame(state.visualizer.rafId);
+        state.visualizer.rafId = 0;
+        if (state.audioContext) {
+          const now = state.audioContext.currentTime;
+          state.activeOscillators.forEach(oscillator => {
+            try {
+              if (oscillator._chordLabGain) {
+                const voiceGain = oscillator._chordLabGain.gain;
+                voiceGain.cancelScheduledValues(now);
+                voiceGain.setTargetAtTime(0.0001, now, 0.045);
+                oscillator.stop(now + 0.19);
+              } else {
+                oscillator.stop(now + 0.015);
+              }
+            } catch (_) {}
+          });
+        }
+        state.playing = false;
+        const scoreViewport = $('scoreViewport');
+        if (scoreViewport) scoreViewport.style.scrollBehavior = 'smooth';
+        setPlaybackButtons(false);
+        if (showStatus) {
+          $('audioStatus').textContent = 'Reproducción detenida.';
+          $('scoreStatus').textContent = 'Seguimiento detenido. Puedes volver a reproducir la progresión.';
+        }
+      }
+
+      function finishPlayback() {
+        if (state.playbackTimer) {
+          window.clearTimeout(state.playbackTimer);
+          state.playbackTimer = null;
+        }
+        if (state.visualizer.rafId) cancelAnimationFrame(state.visualizer.rafId);
+        state.visualizer.rafId = 0;
+        state.playing = false;
+        const scoreViewport = $('scoreViewport');
+        if (scoreViewport) scoreViewport.style.scrollBehavior = 'smooth';
+        setPlaybackButtons(false);
+        $('audioStatus').textContent = 'Reproducción finalizada.';
+        $('scoreStatus').textContent = 'Progresión completada.';
+        if (state.visualizer.chords.length) {
+          const lastIndex = state.visualizer.chords.length - 1;
+          const endX = state.visualizer.endX ?? state.visualizer.xs[lastIndex];
+          updateScorePosition(lastIndex, 1, endX, -1);
+          const viewport = $('scoreViewport');
+          if (viewport) {
+            const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+            viewport.scrollLeft = Math.max(0, Math.min(maxLeft, endX - viewport.clientWidth * 0.58));
+          }
+        }
+      }
+
+      function midiToStaffPosition(midi, bottomY = 154) {
+        const pitchName = noteNames()[normalisePc(midi)];
+        const letter = pitchName.charAt(0);
+        const accidental = pitchName.slice(1);
+        const letterIndex = ['C','D','E','F','G','A','B'].indexOf(letter);
+        const octave = Math.floor(midi / 12) - 1;
+        const diatonic = octave * 7 + letterIndex;
+        const e4 = 4 * 7 + 2;
+        const stepsFromE4 = diatonic - e4;
+        return { y: bottomY - stepsFromE4 * 10, accidental, label: `${pitchName}${octave}` };
+      }
+
+      function ledgerLinesForY(y, x, bottomY = 154, topY = 74) {
+        const lines = [];
+        for (let ly = bottomY + 20; ly <= y + 1; ly += 20) lines.push(`<line class="score-ledger" x1="${x-12}" y1="${ly}" x2="${x+12}" y2="${ly}" />`);
+        for (let ly = topY - 20; ly >= y - 1; ly -= 20) lines.push(`<line class="score-ledger" x1="${x-12}" y1="${ly}" x2="${x+12}" y2="${ly}" />`);
+        return lines.join('');
+      }
+
+      function scoreNoteGlyph(x, y, stemTopY, durationBeats, isTopNote, staffTop, bottomY) {
+        const isOpen = durationBeats >= 2;
+        const hasStem = durationBeats < 4;
+        const noteHead = `<ellipse class="score-notehead${isOpen ? ' open' : ''}" cx="${x}" cy="${y}" rx="7.4" ry="5.1" transform="rotate(-20 ${x} ${y})" />`;
+        if (!isTopNote) return noteHead;
+        const stemX = x + 6;
+        const stemTop = stemTopY - 28;
+        const stem = hasStem ? `<line class="score-stem" x1="${stemX}" y1="${stemTopY-1}" x2="${stemX}" y2="${stemTop}" />` : '';
+        const flag = durationBeats <= 0.5
+          ? `<path class="score-flag" d="M ${stemX} ${stemTop} C ${stemX+20} ${stemTop+7}, ${stemX+19} ${stemTop+18}, ${stemX+10} ${stemTop+23}" />`
+          : '';
+        return noteHead + stem + flag;
+      }
+
+      function buildScoreSvg(chords, voiced) {
+        const count = chords.length;
+        const firstX = 112;
+        const pixelsPerBeat = 104;
+        const durationsBeats = chords.map(chordDurationBeats);
+        const startBeats = [];
+        let totalBeats = 0;
+        durationsBeats.forEach(value => { startBeats.push(totalBeats); totalBeats += value; });
+        const xs = startBeats.map(value => firstX + value * pixelsPerBeat);
+        const endX = firstX + totalBeats * pixelsPerBeat;
+        const width = Math.max(520, endX + 76);
+        const allMidis = voiced.flatMap(entry => entry.midis);
+        const diatonicForMidi = midi => {
+          const pitchName = noteNames()[normalisePc(midi)];
+          const letter = pitchName.charAt(0);
+          const letterIndex = ['C','D','E','F','G','A','B'].indexOf(letter);
+          const octave = Math.floor(midi / 12) - 1;
+          return octave * 7 + letterIndex;
+        };
+        const maxDiatonic = Math.max(30, ...allMidis.map(diatonicForMidi));
+        const minDiatonic = Math.min(30, ...allMidis.map(diatonicForMidi));
+        // Reubica el pentagrama para mantener visibles incluso las notas extremas.
+        const bottomY = Math.max(120, 120 + (maxDiatonic - 30) * 10);
+        const staffTop = bottomY - 80;
+        const noteYs = allMidis.map(midi => bottomY - (diatonicForMidi(midi) - 30) * 10);
+        const highestNoteY = noteYs.length ? Math.min(...noteYs) : staffTop;
+        const lowestNoteY = noteYs.length ? Math.max(...noteYs) : bottomY;
+        const guideTop = Math.max(18, Math.min(staffTop - 30, highestNoteY - 30));
+        const guideBottom = Math.max(bottomY + 38, lowestNoteY + 24);
+        const height = Math.max(236, Math.ceil(guideBottom + 44));
+        const nextXs = xs.map((x, i) => i < count - 1 ? xs[i + 1] : endX);
+        const staff = [0,1,2,3,4].map(i => `<line class="staff-line" x1="48" y1="${staffTop + i*20}" x2="${width-28}" y2="${staffTop + i*20}" />`).join('');
+        const guides = xs.map((x, i) => {
+          const span = nextXs[i] - x;
+          return `<line class="staff-guide" x1="${x}" y1="${guideTop}" x2="${x}" y2="${guideBottom}" /><rect class="score-highlight" id="scoreHighlight${i}" x="${x-12}" y="${guideTop}" width="${Math.max(30, span)}" height="${guideBottom-guideTop}" rx="10" opacity="${i===0?1:0}" />`;
+        }).join('');
+        const trajectories = [];
+        voiced.forEach((entry, segmentIndex) => {
+          if (!segmentIndex) return;
+          const x1 = xs[segmentIndex-1], x2 = xs[segmentIndex];
+          entry.transitions.forEach((transition, voiceIndex) => {
+            const from = midiToStaffPosition(transition.fromMidi, bottomY);
+            const to = midiToStaffPosition(transition.toMidi, bottomY);
+            const dx = x2 - x1;
+            const color = `hsl(${(voiceIndex*67 + 174) % 360} 72% 72%)`;
+            const d = `M ${x1} ${from.y} C ${x1+dx*0.42} ${from.y}, ${x2-dx*0.42} ${to.y}, ${x2} ${to.y}`;
+            trajectories.push(`<path class="score-path" id="trajectory${segmentIndex-1}_${voiceIndex}" data-segment="${segmentIndex-1}" d="${d}" stroke="${color}" />`);
+            trajectories.push(`<circle class="score-marker" id="scoreMarker${segmentIndex-1}_${voiceIndex}" r="4.2" cx="${x1}" cy="${from.y}" />`);
+          });
+        });
+        const noteGroups = voiced.map((entry, chordIndex) => {
+          const x = xs[chordIndex];
+          const span = nextXs[chordIndex] - x;
+          const durationBeats = durationsBeats[chordIndex];
+          const chord = chords[chordIndex];
+          const name = chordDisplayName(chord);
+          const positions = entry.midis.map(midi => ({ midi, pos: midiToStaffPosition(midi, bottomY) }));
+          const topY = Math.min(...positions.map(item => item.pos.y));
+          // La nomenclatura se ancla al propio acorde (sobre su nota más alta),
+          // no al centro del intervalo temporal entre este acorde y el siguiente.
+          const labelX = x + 4;
+          const labelY = Math.max(14, topY - 20);
+          const durationLabelX = x + Math.max(8, span / 2);
+          const label = `<text class="score-chord-label${chordIndex===0?' active':''}" id="scoreChordLabel${chordIndex}" x="${labelX}" y="${labelY}">${escapeHtml(name)}</text><text class="score-index-label" x="${durationLabelX}" y="${guideBottom+19}">${String(chordIndex+1).padStart(2,'0')} · ${rhythmLabel(durationBeats)}p</text>`;
+          const notes = positions.map((item, noteIndex) => {
+            const noteX = x + 4;
+            const y = item.pos.y;
+            const glyph = scoreNoteGlyph(noteX, y, topY, durationBeats, noteIndex === positions.findIndex(p => p.pos.y === topY), staffTop, bottomY);
+            const dot = (durationBeats === 1.5 || durationBeats === 3)
+              ? `<circle class="score-duration-dot" cx="${noteX+14}" cy="${y-1}" r="2.1" />`
+              : '';
+            return `${ledgerLinesForY(y, noteX, bottomY, staffTop)}${item.pos.accidental ? `<text class="score-accidental" x="${noteX-15}" y="${y+5}">${escapeHtml(item.pos.accidental)}</text>` : ''}${glyph}${dot}`;
+          }).join('');
+          return `${label}${notes}`;
+        }).join('');
+        const playheadTop = guideTop;
+        const progressY = height - 12;
+        return {
+          width, height, xs, endX, durationsBeats, startBeats, pixelsPerBeat,
+          html: `<svg class="score-svg" id="scoreSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pentagrama con la progresión de acordes, registro ampliado, figuras rítmicas y trayectorias de sus notas"><text class="staff-clef" x="15" y="${bottomY-15}" font-size="76">𝄞</text>${staff}${guides}${trajectories.join('')}${noteGroups}<line class="score-playhead" id="scorePlayhead" x1="${xs[0]}" y1="${playheadTop}" x2="${xs[0]}" y2="${guideBottom}" /><line class="score-progress-track" id="scoreProgressTrack" x1="${xs[0]}" y1="${progressY}" x2="${endX}" y2="${progressY}" /><line class="score-progress-fill" id="scoreProgressFill" x1="${xs[0]}" y1="${progressY}" x2="${xs[0]}" y2="${progressY}" /></svg>`
+        };
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
+      }
+
+      function renderScore() {
+        const host = $('scoreCanvas');
+        const count = state.progression.length;
+        $('visualPlayBtn').disabled = count === 0 || state.playing;
+        $('visualStopBtn').disabled = !state.playing || state.visualizer.chords.length === 0;
+        $('scoreCounter').textContent = `0 / ${count} acordes`;
+        if (!count) {
+          $('scoreViewport').scrollLeft = 0;
+          host.className = 'score-empty';
+          host.textContent = 'Añade acordes a tu progresión. La partitura mostrará sus notas y las líneas de movimiento entre cada una.';
+          $('liveChordName').textContent = '—';
+          $('liveChordNotes').textContent = 'Añade acordes a tu progresión para empezar.';
+          $('scoreStatus').textContent = 'Tu progresión aparecerá aquí nota a nota.';
+          return;
+        }
+        const voiced = buildVoiceLedProgression(state.progression);
+        const built = buildScoreSvg(state.progression, voiced);
+        host.className = '';
+        host.innerHTML = built.html;
+        state.visualizer.xs = built.xs;
+        state.visualizer.endX = built.endX;
+        state.visualizer.voiced = voiced;
+        state.visualizer.durationBeats = built.durationsBeats;
+        state.visualizer.totalBeats = built.startBeats[built.startBeats.length - 1] + built.durationsBeats[built.durationsBeats.length - 1];
+        if (!state.playing) {
+          const chord = state.progression[0];
+          $('liveChordName').textContent = chordDisplayName(chord);
+          $('liveChordNotes').textContent = chordPitchLabels(chord).join(' · ');
+          $('scoreStatus').textContent = `${count} ${count === 1 ? 'acorde preparado' : 'acordes preparados'} · pulsa «Reproducir y seguir».`;
+          updateScorePosition(0, 0, built.xs[0], -1);
+        }
+      }
+
+      function scrollScoreToLatestChord(behavior = 'smooth') {
+        const viewport = $('scoreViewport');
+        const index = state.progression.length - 1;
+        if (!viewport || index < 0 || !state.visualizer.xs[index]) return;
+        const chordX = state.visualizer.xs[index];
+        const desiredLeft = chordX - viewport.clientWidth * 0.68;
+        const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+        const targetLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
+        viewport.scrollTo({ left: targetLeft, behavior });
+      }
+
+      function updateScorePosition(index, fraction, playheadX, segmentIndex = index - 1) {
+        const svg = $('scoreSvg');
+        if (!svg) return;
+        const count = state.visualizer.chords.length || state.progression.length;
+        for (let i = 0; i < count; i++) {
+          const highlight = $(`scoreHighlight${i}`);
+          const label = $(`scoreChordLabel${i}`);
+          if (highlight) highlight.setAttribute('opacity', i === index ? '1' : '0');
+          if (label) label.classList.toggle('active', i === index);
+        }
+        const playhead = $('scorePlayhead');
+        if (playhead) {
+          playhead.setAttribute('x1', String(playheadX));
+          playhead.setAttribute('x2', String(playheadX));
+        }
+        const progressFill = $('scoreProgressFill');
+        if (progressFill) progressFill.setAttribute('x2', String(playheadX));
+
+        const allMarkers = svg.querySelectorAll('.score-marker');
+        allMarkers.forEach(marker => marker.setAttribute('opacity', '0'));
+        const allPaths = svg.querySelectorAll('.score-path');
+        allPaths.forEach(path => path.classList.toggle('active', Number(path.dataset.segment) === segmentIndex && segmentIndex >= 0));
+        if (segmentIndex >= 0) {
+          const markerFraction = Math.max(0, Math.min(1, fraction));
+          const paths = svg.querySelectorAll(`.score-path[data-segment="${segmentIndex}"]`);
+          paths.forEach(path => {
+            const markerId = path.id.replace('trajectory', 'scoreMarker');
+            const marker = $(markerId);
+            if (!marker) return;
+            try {
+              const point = path.getPointAtLength(path.getTotalLength() * markerFraction);
+              marker.setAttribute('cx', String(point.x));
+              marker.setAttribute('cy', String(point.y));
+              marker.setAttribute('opacity', '1');
+            } catch (_) {}
+          });
+        }
+        const viewport = $('scoreViewport');
+        if (viewport && state.playing && viewport.clientWidth > 0) {
+          // Seguimiento continuo: el cabezal permanece aproximadamente al 58 %
+          // del ancho visible mientras la partitura se desplaza a su misma velocidad.
+          const maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+          const targetLeft = Math.max(0, Math.min(maxLeft, playheadX - viewport.clientWidth * 0.58));
+          if (Math.abs(viewport.scrollLeft - targetLeft) > 0.5) viewport.scrollLeft = targetLeft;
+        }
+      }
+
+      function visualizerFrame() {
+        if (!state.playing) return;
+        const visualizer = state.visualizer;
+        const elapsed = Math.max(0, performance.now() - visualizer.startedAt);
+        const count = visualizer.chords.length;
+        if (!count) { visualizer.rafId = 0; return; }
+        if (elapsed >= visualizer.totalMs) {
+          const last = count - 1;
+          updateScorePosition(last, 1, visualizer.endX ?? visualizer.xs[last], -1);
+          $('scoreCounter').textContent = `${count} / ${count} acordes`;
+          visualizer.rafId = 0;
+          return;
+        }
+
+        let index = 0;
+        while (index < count - 1 && elapsed >= visualizer.chordStartMs[index + 1]) index++;
+        const withinStep = elapsed - visualizer.chordStartMs[index];
+        const durationMs = Math.max(1, visualizer.chordDurationMs[index]);
+        const stepFraction = Math.max(0, Math.min(1, withinStep / durationMs));
+        const nextX = index < count - 1 ? visualizer.xs[index + 1] : (visualizer.endX ?? visualizer.xs[index]);
+        const playheadX = visualizer.xs[index] + (nextX - visualizer.xs[index]) * stepFraction;
+        const glideMs = visualizer.glideMsBySourceChord[index] || 0;
+        const markerFraction = glideMs <= 0
+          ? 0
+          : Math.max(0, Math.min(1, (withinStep - (durationMs - glideMs)) / glideMs));
+        const segmentIndex = index < count - 1 ? index : -1;
+
+        visualizer.currentIndex = index;
+        updateScorePosition(index, markerFraction, playheadX, segmentIndex);
+        const chord = visualizer.chords[index];
+        $('liveChordName').textContent = chordDisplayName(chord);
+        $('liveChordNotes').textContent = visualizer.voiced[index].midis.map(midi => midiToStaffPosition(midi).label).join(' · ');
+        $('scoreCounter').textContent = `${index + 1} / ${count} acordes`;
+        visualizer.rafId = requestAnimationFrame(visualizerFrame);
+      }
+
+      $('presetRootSelect').addEventListener('change', () => { renderPresetInversions(); renderPresetPreview(); });
+      $('presetTypeSelect').addEventListener('change', () => { renderPresetInversions(); renderPresetPreview(); });
+      $('presetInversionSelect').addEventListener('change', renderPresetPreview);
+      $('presetOctaveSelect').addEventListener('change', renderPresetPreview);
+      $('loadPresetBtn').addEventListener('click', () => applyChordPreset(false));
+      $('addPresetBtn').addEventListener('click', () => applyChordPreset(true));
+
+      $('importMidiBtn').addEventListener('click', () => $('midiFileInput').click());
+      $('midiFileInput').addEventListener('change', event => handleMidiFile(event.target.files && event.target.files[0]));
+      $('exportMidiBtn').addEventListener('click', downloadMidiFile);
+      $('midiReplaceBtn').addEventListener('click', () => applyPendingMidiImport('replace'));
+      $('midiAppendBtn').addEventListener('click', () => applyPendingMidiImport('append'));
+      $('midiCancelBtn').addEventListener('click', () => {
+        pendingMidiImport = null;
+        $('midiImportDialog').close();
+        midiSetStatus('Importación cancelada. La progresión actual no se ha modificado.');
+      });
+
+      $('visualPlayBtn').addEventListener('click', () => playSequence(state.progression, 'Reproduciendo progresión'));
+      $('visualStopBtn').addEventListener('click', () => stopPlayback(true));
+      $('notationSelect').addEventListener('change', () => {
+        state.voices = state.voices.map(pitch => pitchDataFromMidi(pitch.midi, pitch.explicit === true));
+        syncPitchModel();
+        renderBuilder();
+        renderProgression();
+        renderPresetLibrary();
+      });
+      $('minorStyleSelect').addEventListener('change', () => { renderBuilder(); renderProgression(); renderPresetPreview(); });
+      $('rootSelect').addEventListener('change', renderBuilder);
+      $('bassSelect').addEventListener('change', renderBuilder);
+      $('staffViewSelect').addEventListener('change', () => scrollBuilderStaffToOctave(Number($('staffViewSelect').value), 'smooth'));
+      $('tempoSlider').addEventListener('input', () => { $('tempoValue').textContent = $('tempoSlider').value; });
+      $('glideSlider').addEventListener('input', () => { $('glideValue').textContent = `${$('glideSlider').value}%`; });
+      $('addChordBtn').addEventListener('click', () => {
+        if (state.notes.length < 2) return;
+        if (state.progression.length >= MAX_PROGRESSION_CHORDS) {
+          $('builderStatus').textContent = `Has alcanzado el límite de ${MAX_PROGRESSION_CHORDS} acordes en esta progresión.`;
+          return;
+        }
+        const chord = currentChordSnapshot();
+        state.progression.push(chord);
+        renderProgression();
+        requestAnimationFrame(() => scrollScoreToLatestChord('smooth'));
+        $('builderStatus').textContent = `${chord.name} añadido a la progresión.`;
+      });
+      $('playCurrentBtn').addEventListener('click', () => {
+        if (state.notes.length >= 2) playSequence([currentChordSnapshot()], 'Reproduciendo acorde');
+      });
+      $('playProgressionBtn').addEventListener('click', () => playSequence(state.progression, 'Reproduciendo progresión'));
+      $('stopBtn').addEventListener('click', () => stopPlayback(true));
+      $('clearBtn').addEventListener('click', () => {
+        state.notes = [];
+        state.pitchByPc = {};
+        state.voices = [];
+        $('rootSelect').value = 'auto';
+        $('bassSelect').value = 'auto';
+        renderBuilder();
+        $('builderStatus').textContent = 'Editor limpio.';
+      });
+      $('clearProgressionBtn').addEventListener('click', () => {
+        state.progression = [];
+        renderProgression();
+      });
+      window.addEventListener('beforeunload', () => stopPlayback(false));
+
+      renderPresetLibrary();
+      renderBuilder();
+      renderProgression();
+    })();
+  </script>
+</body>
+</html>

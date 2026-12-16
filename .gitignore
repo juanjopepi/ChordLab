@@ -1,0 +1,16 @@
+# Python / pruebas
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Salidas locales
+*.log
+playwright-report/
+test-results/
