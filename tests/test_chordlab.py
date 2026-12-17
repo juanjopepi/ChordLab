@@ -127,3 +127,63 @@ def test_inversion_presets_and_midi_roundtrip(browser, tmp_path):
 
     if errors:
         pytest.fail("Errores del navegador: " + "\n".join(errors))
+
+
+def test_audio_activation_and_playback(browser):
+    errors = []
+    page = open_app(browser, errors)
+
+    # The explicit sound-check button must resume/create Web Audio from a user click.
+    page.locator("#audioTestBtn").click()
+    page.wait_for_function(
+        "document.querySelector('#audioStatus').textContent.includes('Audio activo') "
+        "|| document.querySelector('#audioStatus').textContent.includes('no se pudo') "
+        "|| document.querySelector('#audioStatus').textContent.includes('bloqueado')",
+        timeout=4000,
+    )
+    status = page.locator("#audioStatus").inner_text()
+    assert "Audio activo (running)" in status, status
+
+    # Add a preset and verify the normal Play path also reports an active context.
+    page.locator("#presetRootSelect").select_option("0")
+    page.locator("#addPresetBtn").click()
+    page.locator("#playProgressionBtn").click()
+    page.wait_for_function(
+        "document.querySelector('#audioStatus').textContent.includes('Audio running')",
+        timeout=4000,
+    )
+    page.locator("#stopBtn").click()
+
+    if errors:
+        pytest.fail("Errores del navegador: " + "\n".join(errors))
+
+
+def test_audio_activation_with_mobile_touch_emulation(browser):
+    errors = []
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        is_mobile=True,
+        has_touch=True,
+        accept_downloads=True,
+    )
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+    page.on(
+        "console",
+        lambda message: errors.append(f"console: {message.text}")
+        if message.type == "error"
+        else None,
+    )
+    page.set_content(HTML.read_text(encoding="utf-8"), wait_until="domcontentloaded")
+    page.locator("#audioTestBtn").tap()
+    page.wait_for_function(
+        "document.querySelector('#audioStatus').textContent.includes('Audio activo') "
+        "|| document.querySelector('#audioStatus').textContent.includes('no se pudo') "
+        "|| document.querySelector('#audioStatus').textContent.includes('bloqueado')",
+        timeout=4000,
+    )
+    status = page.locator("#audioStatus").inner_text()
+    assert "Audio activo (running)" in status, status
+    if errors:
+        pytest.fail("Errores del navegador móvil simulado: " + "\n".join(errors))
+    context.close()

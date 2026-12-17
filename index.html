@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#10131c" />
-  <title>ChordLab 0.15 — MIDI y biblioteca de acordes</title>
+  <title>ChordLab 0.16 — Audio móvil, MIDI y biblioteca de acordes</title>
   <style>
     :root {
       color-scheme: dark;
@@ -99,6 +99,8 @@
     .tempo-value { width:48px; text-align:right; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
     .play-actions { display:flex; gap:8px; margin-top:18px; }
     .play-actions .btn { flex:1; }
+    .audio-test-row { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-top:11px; }
+    .audio-test-hint { color:var(--muted); font-size:11px; line-height:1.45; }
     .progression-panel { padding:22px; }
     .progression-empty { border:1px dashed rgba(190,202,229,.2); border-radius:14px; padding:22px 14px; text-align:center; color:var(--muted); font-size:12px; line-height:1.55; margin-top:16px; }
     .progression-list { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
@@ -429,7 +431,11 @@
             <button class="btn play" id="playProgressionBtn" disabled>▶ Reproducir progresión</button>
             <button class="btn danger" id="stopBtn" disabled>■ Parar</button>
           </div>
-          <div class="status" id="audioStatus" role="status">El audio se activa al pulsar reproducir.</div>
+          <div class="audio-test-row">
+            <button class="btn" id="audioTestBtn" type="button">♪ Probar / activar audio</button>
+            <span class="audio-test-hint">En móviles, toca aquí si no escuchas nada.</span>
+          </div>
+          <div class="status" id="audioStatus" role="status" aria-live="polite">El audio se activa al pulsar reproducir. Puedes probar la salida aquí.</div>
         </section>
 
         <section class="panel progression-panel" aria-labelledby="progression-title">
@@ -467,7 +473,7 @@
       </aside>
     </div>
 
-    <p class="footer-note">ChordLab 0.15: biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
+    <p class="footer-note">ChordLab 0.16: biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI, activación y diagnóstico de audio móvil; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
   </main>
 
   <dialog class="midi-dialog" id="midiImportDialog" aria-labelledby="midiImportDialogTitle">
@@ -1404,12 +1410,108 @@
         renderProgression();
       }
 
-      function ensureAudioContext() {
+      function attachAudioContextMonitoring(ctx) {
+        if (ctx.__chordLabMonitored) return;
+        ctx.__chordLabMonitored = true;
+        ctx.addEventListener('statechange', () => {
+          if (ctx !== state.audioContext) return;
+          if (ctx.state !== 'running' && state.playing) {
+            stopPlayback(false);
+            $('audioStatus').textContent = `El navegador ha pausado el audio (${ctx.state}). Vuelve a tocar Probar audio o Reproducir cuando la página esté activa.`;
+            $('scoreStatus').textContent = 'Seguimiento pausado por una interrupción de audio.';
+          }
+        });
+      }
+
+      // Se invoca desde un gesto explícito (Play o Probar audio). En móviles,
+      // resume() y el arranque de un nodo silencioso se hacen antes de cualquier
+      // await para conservar la activación del usuario exigida por el navegador.
+      function primeAudioOutput(ctx) {
+        try {
+          const oscillator = ctx.createOscillator();
+          const gain = ctx.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.value = 440;
+          gain.gain.value = 0.00001; // -100 dB aprox.; desbloquea el grafo sin un clic audible.
+          oscillator.connect(gain);
+          gain.connect(ctx.destination);
+          oscillator.onended = () => {
+            try { oscillator.disconnect(); gain.disconnect(); } catch (_) {}
+          };
+          const startAt = ctx.currentTime;
+          oscillator.start(startAt);
+          oscillator.stop(startAt + 0.025);
+        } catch (_) {
+          // Algunos motores permiten resume() aunque no admitan el priming silencioso.
+        }
+      }
+
+      async function ensureAudioContext() {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) throw new Error('Este navegador no dispone de Web Audio. Prueba con una versión reciente de Chrome, Edge o Firefox.');
-        if (!state.audioContext) state.audioContext = new AudioContextClass();
-        if (state.audioContext.state === 'suspended') return state.audioContext.resume();
-        return Promise.resolve();
+        if (!AudioContextClass) throw new Error('Este navegador no dispone de Web Audio. Prueba una versión reciente de Safari o Chrome.');
+
+        if (!state.audioContext || state.audioContext.state === 'closed') {
+          try {
+            state.audioContext = new AudioContextClass({ latencyHint: 'interactive' });
+          } catch (_) {
+            state.audioContext = new AudioContextClass();
+          }
+          attachAudioContextMonitoring(state.audioContext);
+        }
+
+        const ctx = state.audioContext;
+        if (ctx.state !== 'running') {
+          let resumePromise;
+          try {
+            // Debe llamarse directamente durante el click/tap, antes de esperar.
+            resumePromise = ctx.resume();
+          } catch (error) {
+            throw new Error(`No se pudo activar Web Audio (${ctx.state}): ${error.message || error}`);
+          }
+          primeAudioOutput(ctx);
+
+          let timeoutId;
+          try {
+            await Promise.race([
+              Promise.resolve(resumePromise),
+              new Promise((_, reject) => {
+                timeoutId = window.setTimeout(() => reject(new Error('El navegador no ha reactivado el audio en 2 segundos. Toca de nuevo «Probar / activar audio» y comprueba el volumen del dispositivo.')), 2000);
+              })
+            ]);
+          } finally {
+            if (timeoutId) window.clearTimeout(timeoutId);
+          }
+        }
+
+        if (ctx.state !== 'running') {
+          throw new Error(`El audio sigue bloqueado por el navegador (estado: ${ctx.state}). Toca «Probar / activar audio» y vuelve a reproducir.`);
+        }
+        return ctx;
+      }
+
+      async function testAudioOutput() {
+        $('audioStatus').textContent = 'Activando la salida de audio…';
+        try {
+          const ctx = await ensureAudioContext();
+          const oscillator = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startAt = ctx.currentTime + 0.025;
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(660, startAt);
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.linearRampToValueAtTime(0.055, startAt + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.32);
+          oscillator.connect(gain);
+          gain.connect(ctx.destination);
+          oscillator.onended = () => {
+            try { oscillator.disconnect(); gain.disconnect(); } catch (_) {}
+          };
+          oscillator.start(startAt);
+          oscillator.stop(startAt + 0.34);
+          $('audioStatus').textContent = `Audio activo (${ctx.state}). Deberías escuchar un tono breve; ya puedes reproducir la progresión.`;
+        } catch (error) {
+          $('audioStatus').textContent = error.message || 'No se pudo activar el audio. Comprueba el volumen y vuelve a intentarlo.';
+        }
       }
 
       const PRESETS = {
@@ -2076,14 +2178,14 @@
       async function playSequence(chords, statusLabel) {
         if (!chords.length) return;
         stopPlayback(false);
+        let ctx;
         try {
-          await ensureAudioContext();
+          ctx = await ensureAudioContext();
         } catch (error) {
           $('audioStatus').textContent = error.message;
           $('scoreStatus').textContent = 'No se pudo iniciar el audio.';
           return;
         }
-        const ctx = state.audioContext;
         const bpm = Number($('tempoSlider').value);
         const glidePercent = Number($('glideSlider').value);
         const preset = $('instrumentSelect').value;
@@ -2117,7 +2219,7 @@
           chords: shouldTrackProgression ? snapshots : []
         };
         const finalTailSeconds = scheduleLegatoProgression(voiced, timeline, start, transitionGlideSecondsByTarget, preset);
-        $('audioStatus').textContent = `${statusLabel} · ${bpm} BPM · ${presetLabel(preset)} · ${snapshots.length} acordes · ${timeline.totalBeats} pulsos · Glide ${glidePercent}%`;
+        $('audioStatus').textContent = `${statusLabel} · Audio ${ctx.state} · ${bpm} BPM · ${presetLabel(preset)} · ${snapshots.length} acordes · ${timeline.totalBeats} pulsos · Glide ${glidePercent}%`;
         if (shouldTrackProgression) $('scoreStatus').textContent = `Reproduciendo · ${snapshots.length} acordes · ${timeline.totalBeats} pulsos · Glide ${glidePercent}%`;
         setPlaybackButtons(true);
         if (shouldTrackProgression) {
@@ -2461,6 +2563,12 @@
         midiSetStatus('Importación cancelada. La progresión actual no se ha modificado.');
       });
 
+      $('audioTestBtn').addEventListener('click', testAudioOutput);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.audioContext && state.audioContext.state !== 'running' && !state.playing) {
+          $('audioStatus').textContent = `El audio está pausado (${state.audioContext.state}). Toca «Probar / activar audio» para reanudarlo.`;
+        }
+      });
       $('visualPlayBtn').addEventListener('click', () => playSequence(state.progression, 'Reproduciendo progresión'));
       $('visualStopBtn').addEventListener('click', () => stopPlayback(true));
       $('notationSelect').addEventListener('change', () => {

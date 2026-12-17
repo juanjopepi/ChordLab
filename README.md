@@ -24,6 +24,17 @@ La aplicación es estática y autocontenida: no necesita servidor propio, base d
 
 No hay `npm install`, proceso de build ni backend.
 
+## Audio en móviles (iOS y Android)
+
+ChordLab genera el sonido con Web Audio API y no descarga muestras ni archivos de audio externos. Los navegadores móviles aplican políticas de reproducción: el audio debe iniciarse a partir de una acción explícita del usuario. Por eso, los botones **Reproducir** y **Probar / activar audio** solicitan la reanudación del `AudioContext` directamente durante el toque.
+
+- En Safari para iPhone/iPad y Chrome para Android, abre la página y toca **Probar / activar audio**. Debes escuchar un tono breve y el estado debe indicar `Audio activo (running)`. Después puedes reproducir acordes y progresiones normalmente.
+- Si vuelves a la pestaña después de cambiar de aplicación, bloquear el dispositivo o recibir una llamada, el sistema puede suspender o interrumpir el contexto. Toca de nuevo **Probar / activar audio** o **Reproducir**.
+- Si no escuchas el tono de prueba, comprueba el volumen multimedia del dispositivo y la salida seleccionada (altavoz, auriculares o Bluetooth). El mensaje de estado mostrará si el navegador mantiene el contexto suspendido/interrumpido.
+- En Android Chrome también se aplica la política de autoplay de Web Audio: la activación debe proceder de un gesto como tocar un botón.
+
+La aplicación no puede forzar la reproducción automática ni anular las restricciones del sistema operativo. Referencias: [política de autoplay de Chrome](https://developer.chrome.com/blog/autoplay#web_audio), [estado y reanudación de AudioContext (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state) y [AudioContext.resume() (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/resume).
+
 ## Publicar con GitHub Pages
 
 El repositorio está preparado para publicar el archivo `index.html` desde la raíz:
