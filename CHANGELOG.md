@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17 — Buscador avanzado de acordes
+
+- Búsqueda por nomenclatura completa, sufijos, notas en el bajo e inversiones (por ejemplo, `C7(b9)/E` y `F/A`).
+- Búsqueda por descripciones y vocabulario musical en español, además de símbolos de acordes.
+- Reconocimiento de nombres de notas en español (Do, Re, Mi, Fa, Sol, La, Si) y alteraciones.
+- Abreviaturas de acordes disminuidos, aumentados y semidisminuidos (`Cdim7`, `C°7`, `Cø7`).
+- Filtro por familia armónica y accesos rápidos para tipos habituales.
+- Resultados desplazables sin recortar el catálogo; los selectores completos originales siguen disponibles.
+- Seleccionar un resultado aplica raíz, tipo e inversión a la biblioteca existente; se conservan carga en editor y adición directa a progresión.
+- Pruebas automatizadas para búsqueda simbólica, descripciones, inversiones y filtros.
+
+
 ## 0.16 — Compatibilidad de audio móvil
 
 - Reanudación del AudioContext tanto desde estado `suspended` como `interrupted`; recreación si el contexto ya está `closed`.

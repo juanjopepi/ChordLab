@@ -6,6 +6,8 @@ La aplicación es estática y autocontenida: no necesita servidor propio, base d
 
 ## Funcionalidades
 
+- **Buscador avanzado de acordes (0.17):** búsqueda por nomenclatura completa (`C7(b9)/E`, `F/A`, `Cø7`), sufijos (`maj7`, `m9`), nombres en español (`Do menor séptima`, `dominante b9`) y familia armónica. Los resultados incluyen todas las variantes del catálogo, sin un límite artificial; al seleccionar uno se rellenan raíz, tipo e inversión. Los selectores completos originales siguen disponibles.
+
 - **Constructor visual de acordes:** añade y elimina notas directamente sobre un pentagrama o utiliza el selector cromático.
 - **Registro amplio y voces duplicadas:** rango de C0 a B8; permite repetir una misma altura en octavas diferentes (por ejemplo, C3, C4 y C5).
 - **Reconocimiento armónico:** identifica tipos habituales de acordes, extensiones y alteraciones, y permite fijar la raíz cuando una colección de notas admite varias interpretaciones.
@@ -15,6 +17,17 @@ La aplicación es estática y autocontenida: no necesita servidor propio, base d
 - **Live Score:** pentagrama animado, etiquetas de acordes, conducción de voces, desplazamiento horizontal automático y seguimiento desde el inicio hasta el final.
 - **Reproducción:** timbres sintetizados, control de tempo y glide entre acordes.
 - **MIDI:** importación de Standard MIDI Files tipo 0 y 1, y exportación de progresiones a MIDI.
+
+## Buscar acordes en la biblioteca
+
+El buscador de la biblioteca entiende varios modos de consulta:
+
+- **Nomenclatura completa:** `C7(b9)/E`, `F/A`, `Bb7(b9)/D`, `C#maj7`.
+- **Abreviaturas y símbolos:** `maj7`, `m9`, `sus4`, `7alt`, `Cdim7`, `C°7`, `Cø7`.
+- **Descripción en español:** `Do menor séptima`, `C dominante b9`, `sin fundamental`.
+- **Familias:** filtra por triadas/suspendidos/quintas, séptimas/sextas, novenas/alterados, oncenas/decimoterceras o voicings incompletos.
+
+Seleccionar un resultado actualiza los controles de raíz, tipo e inversión. Después puedes cargar el voicing en el editor para modificarlo o añadirlo directamente a la progresión. El selector de tipo anterior sigue mostrando el catálogo completo como alternativa; el buscador no elimina ni limita presets.
 
 ## Ejecutar localmente
 

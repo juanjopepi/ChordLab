@@ -129,11 +129,70 @@ def test_inversion_presets_and_midi_roundtrip(browser, tmp_path):
         pytest.fail("Errores del navegador: " + "\n".join(errors))
 
 
+def test_preset_search_symbols_descriptions_and_family_filters(browser):
+    errors = []
+    page = open_app(browser, errors)
+
+    search = page.locator("#presetSearchInput")
+    results = page.locator(".preset-search-result")
+
+    # Full chord symbol, including root, altered extension and slash-bass.
+    search.fill("C7(b9)/E")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "C7(b9)/E"
+    results.first.click()
+    assert "C7(b9)/E" in page.locator("#presetPreview").inner_text()
+    assert "E4" in page.locator("#presetPreview").inner_text()
+
+    # A slash chord without suffix means the ordinary major triad in inversion.
+    search.fill("F/A")
+    assert results.count() == 1
+    assert results.first.inner_text().splitlines()[0] == "F/A"
+    results.first.click()
+    assert "F/A" in page.locator("#presetPreview").inner_text()
+
+    # Spanish solfege and descriptive chord vocabulary.
+    search.fill("Do menor séptima")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "Cm7"
+
+    page.locator("#presetRootSelect").select_option("0")
+    search.fill("C dominante b9")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "C7(b9)"
+
+    # Symbol-only queries and quick filters remain available.
+    search.fill("maj7")
+    assert results.count() >= 1
+    assert any("maj7" in item.inner_text().splitlines()[0] for item in results.all())
+
+    # Common diminished/augmented shorthand symbols.
+    search.fill("Cdim7")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "Cdim7"
+    search.fill("C°7")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "Cdim7"
+    search.fill("Cø7")
+    assert results.count() >= 1
+    assert results.first.inner_text().splitlines()[0] == "Cm7(b5)"
+
+    search.fill("")
+    page.locator("#presetSearchFamilySelect").select_option(label="Voicings incompletos")
+    assert results.count() >= 1
+    assert "Voicings incompletos" in page.locator("#presetSearchMeta").inner_text()
+
+    # The full original catalogue stays accessible and is not truncated.
+    assert page.locator("#presetTypeSelect option").count() >= 60
+
+    if errors:
+        pytest.fail("Errores del navegador: " + "\n".join(errors))
+
+
 def test_audio_activation_and_playback(browser):
     errors = []
     page = open_app(browser, errors)
 
-    # The explicit sound-check button must resume/create Web Audio from a user click.
     page.locator("#audioTestBtn").click()
     page.wait_for_function(
         "document.querySelector('#audioStatus').textContent.includes('Audio activo') "
@@ -144,7 +203,6 @@ def test_audio_activation_and_playback(browser):
     status = page.locator("#audioStatus").inner_text()
     assert "Audio activo (running)" in status, status
 
-    # Add a preset and verify the normal Play path also reports an active context.
     page.locator("#presetRootSelect").select_option("0")
     page.locator("#addPresetBtn").click()
     page.locator("#playProgressionBtn").click()

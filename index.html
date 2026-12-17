@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#10131c" />
-  <title>ChordLab 0.16 — Audio móvil, MIDI y biblioteca de acordes</title>
+  <title>ChordLab 0.17 — Buscador de acordes</title>
   <style>
     :root {
       color-scheme: dark;
@@ -135,6 +135,27 @@
     .preset-preview { margin-top:11px; padding:9px 11px; border:1px solid rgba(167,139,250,.16); border-radius:10px; color:#d5c9ff; background:rgba(13,18,29,.35); font-size:11px; line-height:1.5; min-height:36px; overflow-wrap:anywhere; }
     .preset-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:11px; }
     .preset-actions .btn { flex:1; min-width:150px; }
+    .preset-search { margin:0 0 14px; padding:13px; border:1px solid rgba(167,139,250,.18); border-radius:12px; background:rgba(13,18,29,.28); }
+    .preset-search-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(175px,.38fr); gap:10px; align-items:end; }
+    .preset-search .field { min-width:0; }
+    .preset-search input[type="search"] { width:100%; min-width:0; padding:11px 12px; border:1px solid rgba(190,202,229,.18); border-radius:10px; outline:none; color:var(--text); background:#121724; font-size:13px; }
+    .preset-search input[type="search"]:focus { border-color:rgba(167,139,250,.75); outline:2px solid rgba(167,139,250,.18); }
+    .preset-search-hint { margin:7px 1px 0; color:var(--muted); font-size:10px; line-height:1.45; }
+    .preset-search-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+    .preset-search-shortcuts span { color:var(--muted); font-size:10px; margin-right:2px; }
+    .preset-search-chip { padding:5px 8px; border:1px solid rgba(167,139,250,.2); border-radius:999px; color:#d5c9ff; background:rgba(167,139,250,.07); cursor:pointer; font-size:10px; }
+    .preset-search-chip:hover { background:rgba(167,139,250,.16); }
+    .preset-search-meta { min-height:16px; margin:9px 1px 0; color:var(--muted); font-size:10px; }
+    .preset-search-results { display:grid; gap:6px; max-height:330px; overflow:auto; overscroll-behavior:contain; margin-top:8px; padding-right:3px; }
+    .preset-search-results[hidden] { display:none; }
+    .preset-search-result { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:10px 11px; border:1px solid rgba(210,221,255,.1); border-radius:10px; background:rgba(31,39,56,.72); color:var(--text); text-align:left; cursor:pointer; }
+    .preset-search-result:hover, .preset-search-result:focus-visible { border-color:rgba(167,139,250,.55); background:rgba(74,63,112,.35); outline:none; }
+    .preset-result-main { display:flex; flex-direction:column; gap:3px; min-width:0; }
+    .preset-result-name { font-size:14px; font-weight:750; letter-spacing:-.02em; }
+    .preset-result-description { color:var(--muted); font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+    .preset-result-family { flex:0 0 auto; color:#b9f4e8; font-size:9px; text-align:right; max-width:110px; }
+    .preset-search-empty { padding:12px; color:var(--muted); font-size:11px; line-height:1.5; border:1px dashed rgba(210,221,255,.14); border-radius:9px; }
+    @media (max-width:640px) { .preset-search-grid { grid-template-columns:1fr; } .preset-result-family { max-width:82px; } }
     .status { min-height:18px; color:var(--accent-2); font-size:11px; margin-top:11px; }
     .footer-note { margin:20px 2px 0; color:#78849a; font-size:11px; line-height:1.6; }
     .kbd { font-family:ui-monospace, monospace; background:#2a3346; border:1px solid var(--line); border-radius:5px; padding:2px 5px; color:#cbd3e3; }
@@ -288,13 +309,40 @@
             </div>
             <span class="tag">Catálogo armónico</span>
           </div>
+          <div class="preset-search" aria-label="Buscador de acordes">
+            <div class="preset-search-grid">
+              <div class="field">
+                <label for="presetSearchInput">Buscar por acorde, símbolo o descripción</label>
+                <input id="presetSearchInput" type="search" autocomplete="off" spellcheck="false"
+                  placeholder="Ej. C7(b9)/E · maj9 · dominante alterado · Do menor séptima"
+                  aria-controls="presetSearchResults" aria-describedby="presetSearchHint" />
+              </div>
+              <div class="field">
+                <label for="presetSearchFamilySelect">Familia armónica</label>
+                <select id="presetSearchFamilySelect">
+                  <option value="all">Todas las familias</option>
+                </select>
+              </div>
+            </div>
+            <p class="preset-search-hint" id="presetSearchHint">Acepta nomenclatura internacional (C7(b9)/E, F/A, Cdim7, Cø7), nombres en español, alteraciones y notas en el bajo. No se elimina ninguna opción del catálogo.</p>
+            <div class="preset-search-shortcuts" aria-label="Búsquedas frecuentes">
+              <span>Prueba:</span>
+              <button class="preset-search-chip" type="button" data-preset-query="maj7">maj7</button>
+              <button class="preset-search-chip" type="button" data-preset-query="dominante b9">dominante b9</button>
+              <button class="preset-search-chip" type="button" data-preset-query="m9">m9</button>
+              <button class="preset-search-chip" type="button" data-preset-query="sus4">sus4</button>
+              <button class="preset-search-chip" type="button" data-preset-query="sin fundamental">sin fundamental</button>
+            </div>
+            <div class="preset-search-meta" id="presetSearchMeta" role="status" aria-live="polite">Escribe para buscar en todo el catálogo o elige una familia.</div>
+            <div class="preset-search-results" id="presetSearchResults" role="listbox" aria-label="Resultados de acordes" hidden></div>
+          </div>
           <div class="preset-grid">
             <div class="field">
               <label for="presetRootSelect">Raíz</label>
               <select id="presetRootSelect"></select>
             </div>
             <div class="field">
-              <label for="presetTypeSelect">Tipo de acorde</label>
+              <label for="presetTypeSelect">Tipo de acorde (catálogo completo)</label>
               <select id="presetTypeSelect"></select>
             </div>
             <div class="field">
@@ -473,7 +521,7 @@
       </aside>
     </div>
 
-    <p class="footer-note">ChordLab 0.16: biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI, activación y diagnóstico de audio móvil; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
+    <p class="footer-note">ChordLab 0.17: buscador avanzado y biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI, activación y diagnóstico de audio móvil; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
   </main>
 
   <dialog class="midi-dialog" id="midiImportDialog" aria-labelledby="midiImportDialogTitle">
@@ -1077,6 +1125,261 @@
         const suffix = type.suffix || 'Mayor';
         return `${suffix} — ${type.label}`;
       }
+
+      function presetSearchNormalise(value) {
+        return String(value || '')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/♭/g, 'b').replace(/♯/g, '#')
+          .replace(/[–—]/g, '-')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function presetSearchCompact(value) {
+        return presetSearchNormalise(value)
+          .replace(/°/g, 'dim').replace(/ø7/g, 'm7b5').replace(/ø/g, 'm7b5').replace(/\+/g, 'aug')
+          .replace(/[\s()]/g, '');
+      }
+
+      function presetSearchPc(letter, accidental = '') {
+        const natural = NATURAL_SEMITONES[String(letter || '').toUpperCase()];
+        if (natural === undefined) return null;
+        return normalisePc(natural + accidentalOffset(accidental));
+      }
+
+      function parsePresetSearchQuery(query) {
+        let source = String(query || '').trim();
+        if (!source) return { empty: true, rootPc: null, bassPc: null, typeQuery: '' };
+
+        let bassPc = null;
+        const slashMatch = source.match(/\s*\/\s*([A-Ga-g])\s*([#♯b♭]?)(?:\s*)$/);
+        if (slashMatch) {
+          bassPc = presetSearchPc(slashMatch[1], slashMatch[2]);
+          source = source.slice(0, slashMatch.index).trim();
+        }
+
+        // Nomenclatura internacional: C, F#, Bb, Am7, C7(b9), C7(b9)/E.
+        const international = source.match(/^([A-Ga-g])([#♯b♭]?)(.*)$/);
+        if (international) {
+          const tail = international[3].trim();
+          const looksLikeChordSymbol = !tail || /^[mM0-9+°ø(]/.test(tail) || /^(?:dim|aug|sus|add|alt)/i.test(tail);
+          if (looksLikeChordSymbol || /^\s/.test(international[3])) {
+            return {
+              empty: false,
+              rootPc: presetSearchPc(international[1], international[2]),
+              bassPc,
+              typeQuery: tail,
+              notation: looksLikeChordSymbol
+            };
+          }
+        }
+
+        // Nombres de notas en español: Do, Re, Mi, Fa, Sol, La, Si.
+        const spanishNotes = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
+        const spanish = source.match(/^(do|re|mi|fa|sol|la|si)(sostenido|bemol|#|b)?(?:\s+|$)(.*)$/i);
+        if (spanish) {
+          let alteration = spanish[2] || '';
+          if (alteration === 'sostenido') alteration = '#';
+          if (alteration === 'bemol') alteration = 'b';
+          return {
+            empty: false,
+            rootPc: normalisePc(spanishNotes[spanish[1].toLowerCase()] + accidentalOffset(alteration)),
+            bassPc,
+            typeQuery: spanish[3] || '',
+            notation: false
+          };
+        }
+
+        // A plain root plus slash bass, e.g. F/A.
+        const plainRoot = source.match(/^([A-Ga-g])([#♯b♭]?)$/);
+        if (plainRoot) {
+          return { empty: false, rootPc: presetSearchPc(plainRoot[1], plainRoot[2]), bassPc, typeQuery: '', notation: true };
+        }
+        return { empty: false, rootPc: null, bassPc: null, typeQuery: source, notation: false };
+      }
+
+      function presetSearchAliases(type) {
+        const label = presetSearchNormalise(type.label);
+        const suffix = presetSearchNormalise(type.suffix);
+        const aliases = [label, suffix, presetTypeGroup(type)];
+        if ((/^m(?!aj)/.test(suffix) && suffix !== '') || label.includes('menor')) aliases.push('menor', 'minor', 'min');
+        if (/^maj/.test(suffix) || (!suffix && label.includes('mayor'))) aliases.push('mayor', 'major', 'major triad');
+        if (/^7|^9|^11|^13/.test(suffix) || label.includes('dominante')) aliases.push('dominante', 'dominant', 'septima dominante');
+        if (/sus/.test(suffix) || label.includes('suspendida')) aliases.push('suspendido', 'suspendida', 'sus');
+        if (/dim|disminuida|disminuido/.test(suffix + ' ' + label)) aliases.push('disminuido', 'disminuida', 'diminished');
+        if (/aug|aumentada|aumentado|#5/.test(suffix + ' ' + label)) aliases.push('aumentado', 'aumentada', 'augmented');
+        if (/b9/.test(suffix)) aliases.push('novena bemol', 'novenabemol', 'flat nine');
+        if (/#9/.test(suffix)) aliases.push('novena aumentada', 'novenaaumentada', 'sharp nine');
+        if (/#11/.test(suffix)) aliases.push('oncena aumentada', 'sharp eleven');
+        if (/b13/.test(suffix)) aliases.push('decimotercera bemol', 'flat thirteen');
+        if (type.rootless || /sin fundamental/.test(label)) aliases.push('sin fundamental', 'sin raiz', 'rootless');
+        if (/sin quinta/.test(label)) aliases.push('sin quinta', 'no fifth');
+        if (/sin tercera/.test(label)) aliases.push('sin tercera', 'no third');
+        return presetSearchNormalise(aliases.join(' '));
+      }
+
+      function presetSearchSemanticSuffix(value) {
+        const text = presetSearchNormalise(value);
+        if (/^(menor|minor)(?:\s+(?:con\s+)?septima(?:\s+menor)?)?$/.test(text)) return 'm7';
+        if (/^(menor|minor)\s+(?:con\s+)?septima\s+(?:mayor|major)$/.test(text)) return 'm(maj7)';
+        if (/^(mayor|major)\s+(?:con\s+)?septima(?:\s+(?:mayor|major))?$/.test(text)) return 'maj7';
+        if (/dominante/.test(text) && (/(?:b9|novena\s+bemol)/.test(text))) return '7(b9)';
+        if (/dominante/.test(text) && (/(?:#9|novena\s+aumentada)/.test(text))) return '7(#9)';
+        if (/dominante/.test(text) && (/(?:#11|oncena\s+aumentada)/.test(text))) return '7(#11)';
+        if (/disminuid[oa]|diminished/.test(text)) return 'dim';
+        if (/aumentad[oa]|augmented/.test(text)) return 'aug';
+        return null;
+      }
+
+      function presetSearchMatches(query, family) {
+        const parsed = parsePresetSearchQuery(query);
+        const rawQuery = presetSearchNormalise(parsed.typeQuery || (parsed.rootPc !== null ? '' : query));
+        const compactQuery = presetSearchCompact(parsed.typeQuery || (parsed.rootPc !== null ? '' : query));
+        const queryTokens = rawQuery.split(/\s+/).filter(Boolean);
+        const semanticSuffix = presetSearchSemanticSuffix(rawQuery);
+        const results = [];
+
+        PRESET_CHORD_TYPES.forEach((type, index) => {
+          const group = presetTypeGroup(type);
+          if (family !== 'all' && group !== family) return;
+
+          const intervals = [...type.intervals].sort((a, b) => a - b);
+          if (parsed.notation && !parsed.typeQuery && parsed.bassPc !== null) {
+            const isMajorTriad = !type.rootless && !type.suffix && sameSet(intervals, [0, 4, 7]);
+            if (!isMajorTriad) return;
+          }
+          let bassIndex = 0;
+          if (parsed.bassPc !== null) {
+            bassIndex = intervals.findIndex(interval => normalisePc(parsed.rootPc + interval) === parsed.bassPc);
+            if (parsed.rootPc === null || bassIndex < 0) return;
+          }
+
+          const suffixCompact = presetSearchCompact(type.suffix || '');
+          const labelText = presetSearchAliases(type);
+          let score = 0;
+          if (parsed.rootPc !== null) score += 100;
+          if (parsed.bassPc !== null) score += 100;
+
+          if (compactQuery) {
+            const exactSuffix = suffixCompact === compactQuery;
+            if (!parsed.notation && semanticSuffix && suffixCompact !== presetSearchCompact(semanticSuffix)) return;
+            if (parsed.notation && parsed.typeQuery) {
+              if (exactSuffix) score += 180;
+              else return;
+            } else {
+              const searchable = `${suffixCompact} ${labelText} ${presetSearchCompact(group)}`;
+              const compactSearch = presetSearchCompact(query);
+              const tokensFit = queryTokens.every(token => searchable.includes(presetSearchCompact(token)));
+              if (!tokensFit && !searchable.includes(compactSearch)) return;
+              score += exactSuffix ? 90 : (suffixCompact.startsWith(compactQuery) ? 75 : 40);
+              if (labelText.includes(rawQuery)) score += 45;
+            }
+          } else if (parsed.rootPc === null && parsed.bassPc === null && family === 'all') {
+            return;
+          }
+
+          if (!type.rootless) score += 8;
+          if (/sin quinta|sin fundamental|sin tercera/i.test(type.label)) score -= 2;
+          score += Number(type.priority || 0) / 1000;
+          results.push({ index, type, group, rootPc: parsed.rootPc, bassPc: parsed.bassPc, bassIndex, score });
+        });
+        results.sort((a, b) => b.score - a.score || a.index - b.index);
+        return { parsed, results };
+      }
+
+      function selectedRootFromTypeQuery(rootPc) { return rootPc; }
+
+      function renderPresetSearchFamilies() {
+        const select = $('presetSearchFamilySelect');
+        if (!select) return;
+        const previous = select.value || 'all';
+        const groups = [...new Set(PRESET_CHORD_TYPES.map(presetTypeGroup))];
+        select.innerHTML = '';
+        const all = document.createElement('option');
+        all.value = 'all';
+        all.textContent = 'Todas las familias';
+        select.appendChild(all);
+        groups.forEach(group => {
+          const option = document.createElement('option');
+          option.value = group;
+          option.textContent = group;
+          select.appendChild(option);
+        });
+        select.value = [...select.options].some(option => option.value === previous) ? previous : 'all';
+      }
+
+      function selectPresetSearchResult(result) {
+        const root = result.rootPc !== null ? result.rootPc : selectedPresetRoot();
+        $('presetRootSelect').value = String(root);
+        $('presetTypeSelect').value = String(result.index);
+        renderPresetInversions();
+        if (result.bassPc !== null) $('presetInversionSelect').value = String(result.bassIndex);
+        renderPresetPreview();
+        $('presetSearchMeta').textContent = `Seleccionado: ${formatChordName(root, result.type.suffix)}${result.bassPc !== null && result.bassPc !== root ? `/${noteNames()[result.bassPc]}` : ''}. Puedes cargarlo en el constructor o añadirlo a la progresión.`;
+        $('presetSearchResults').querySelectorAll('.preset-search-result').forEach(button => {
+          button.setAttribute('aria-selected', String(Number(button.dataset.index) === result.index));
+        });
+      }
+
+      function renderPresetSearchResults() {
+        const input = $('presetSearchInput');
+        const familySelect = $('presetSearchFamilySelect');
+        const resultsBox = $('presetSearchResults');
+        const meta = $('presetSearchMeta');
+        if (!input || !familySelect || !resultsBox || !meta) return;
+        const query = input.value;
+        const family = familySelect.value || 'all';
+        const parsed = parsePresetSearchQuery(query);
+        const hasQuery = Boolean(query.trim());
+        const hasFamily = family !== 'all';
+        if (!hasQuery && !hasFamily) {
+          resultsBox.innerHTML = '';
+          resultsBox.hidden = true;
+          meta.textContent = 'Escribe una nomenclatura (C7(b9)/E), un tipo (maj7), una descripción (dominante b9) o elige una familia.';
+          return;
+        }
+        const { results } = presetSearchMatches(query, family);
+        resultsBox.innerHTML = '';
+        if (!results.length) {
+          resultsBox.hidden = false;
+          const empty = document.createElement('div');
+          empty.className = 'preset-search-empty';
+          empty.textContent = 'No hay coincidencias. Prueba con otra nomenclatura, una descripción más corta o cambia la familia.';
+          resultsBox.appendChild(empty);
+          meta.textContent = '0 resultados · el catálogo completo sigue disponible en los selectores inferiores.';
+          return;
+        }
+        results.forEach(result => {
+          const root = result.rootPc !== null ? result.rootPc : selectedPresetRoot();
+          const baseName = formatChordName(root, result.type.suffix);
+          const bassName = result.bassPc !== null && result.bassPc !== root ? `/${noteNames()[result.bassPc]}` : '';
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'preset-search-result';
+          button.setAttribute('role', 'option');
+          button.setAttribute('aria-selected', 'false');
+          button.dataset.index = String(result.index);
+          const main = document.createElement('span');
+          main.className = 'preset-result-main';
+          const name = document.createElement('span');
+          name.className = 'preset-result-name';
+          name.textContent = `${baseName}${bassName}`;
+          const description = document.createElement('span');
+          description.className = 'preset-result-description';
+          description.textContent = result.type.label;
+          main.append(name, description);
+          const familyLabel = document.createElement('span');
+          familyLabel.className = 'preset-result-family';
+          familyLabel.textContent = result.type.rootless ? 'Sin fundamental' : result.group;
+          button.append(main, familyLabel);
+          button.addEventListener('click', () => selectPresetSearchResult(result));
+          resultsBox.appendChild(button);
+        });
+        resultsBox.hidden = false;
+        meta.textContent = `${family !== 'all' ? `${family} · ` : ''}${results.length} ${results.length === 1 ? 'resultado' : 'resultados'} · catálogo completo, sin límite de opciones.`;
+      }
+
 
       function renderPresetRoots() {
         const select = $('presetRootSelect');
@@ -2545,7 +2848,16 @@
         visualizer.rafId = requestAnimationFrame(visualizerFrame);
       }
 
-      $('presetRootSelect').addEventListener('change', () => { renderPresetInversions(); renderPresetPreview(); });
+      $('presetSearchInput').addEventListener('input', renderPresetSearchResults);
+      $('presetSearchFamilySelect').addEventListener('change', renderPresetSearchResults);
+      document.querySelectorAll('[data-preset-query]').forEach(button => {
+        button.addEventListener('click', () => {
+          $('presetSearchInput').value = button.dataset.presetQuery || '';
+          renderPresetSearchResults();
+          $('presetSearchInput').focus();
+        });
+      });
+      $('presetRootSelect').addEventListener('change', () => { renderPresetInversions(); renderPresetPreview(); renderPresetSearchResults(); });
       $('presetTypeSelect').addEventListener('change', () => { renderPresetInversions(); renderPresetPreview(); });
       $('presetInversionSelect').addEventListener('change', renderPresetPreview);
       $('presetOctaveSelect').addEventListener('change', renderPresetPreview);
@@ -2577,6 +2889,7 @@
         renderBuilder();
         renderProgression();
         renderPresetLibrary();
+        renderPresetSearchResults();
       });
       $('minorStyleSelect').addEventListener('change', () => { renderBuilder(); renderProgression(); renderPresetPreview(); });
       $('rootSelect').addEventListener('change', renderBuilder);
@@ -2617,6 +2930,8 @@
       window.addEventListener('beforeunload', () => stopPlayback(false));
 
       renderPresetLibrary();
+      renderPresetSearchFamilies();
+      renderPresetSearchResults();
       renderBuilder();
       renderProgression();
     })();
