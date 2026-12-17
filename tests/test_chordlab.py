@@ -1,6 +1,5 @@
 from pathlib import Path
 import shutil
-
 import pytest
 from playwright.sync_api import sync_playwright
 
@@ -26,6 +25,22 @@ def browser():
         browser.close()
 
 
+def app_html_with_base():
+    html = HTML.read_text(encoding="utf-8")
+    return html.replace("<head>", '<head><base href="https://example.test/">', 1)
+
+
+def route_warm_pad_sample(page):
+    page.route(
+        "**/assets/warm-pad-c4-loop.wav",
+        lambda route: route.fulfill(
+            path=str(ROOT / "assets" / "warm-pad-c4-loop.wav"),
+            content_type="audio/wav",
+            headers={"Access-Control-Allow-Origin": "*"},
+        ),
+    )
+
+
 def open_app(browser, errors):
     page = browser.new_page(accept_downloads=True)
     page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
@@ -35,7 +50,8 @@ def open_app(browser, errors):
         if message.type == "error"
         else None,
     )
-    page.set_content(HTML.read_text(encoding="utf-8"), wait_until="domcontentloaded")
+    route_warm_pad_sample(page)
+    page.set_content(app_html_with_base(), wait_until="domcontentloaded")
     page.wait_for_timeout(100)
     return page
 
@@ -232,7 +248,8 @@ def test_audio_activation_with_mobile_touch_emulation(browser):
         if message.type == "error"
         else None,
     )
-    page.set_content(HTML.read_text(encoding="utf-8"), wait_until="domcontentloaded")
+    route_warm_pad_sample(page)
+    page.set_content(app_html_with_base(), wait_until="domcontentloaded")
     page.locator("#audioTestBtn").tap()
     page.wait_for_function(
         "document.querySelector('#audioStatus').textContent.includes('Audio activo') "
@@ -245,3 +262,38 @@ def test_audio_activation_with_mobile_touch_emulation(browser):
     if errors:
         pytest.fail("Errores del navegador móvil simulado: " + "\n".join(errors))
     context.close()
+
+
+
+def test_warm_pad_sample_loads_and_schedules_polyphonic_sources(browser):
+    errors = []
+    page = browser.new_page(accept_downloads=True)
+    page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+    page.on(
+        "console",
+        lambda message: errors.append(f"console: {message.text}")
+        if message.type == "error"
+        else None,
+    )
+    route_warm_pad_sample(page)
+    page.set_content(app_html_with_base(), wait_until="domcontentloaded")
+    # Build and add a C major chord using the existing preset library.
+    page.locator("#presetRootSelect").select_option("0")
+    page.locator("#addPresetBtn").click()
+    page.locator("#instrumentSelect").select_option("warmPad")
+
+    with page.expect_response("**/assets/warm-pad-c4-loop.wav") as sample_response:
+        page.locator("#playProgressionBtn").click()
+    response = sample_response.value
+    assert response.status == 200
+    assert "audio/wav" in response.headers.get("content-type", "") or "audio/x-wav" in response.headers.get("content-type", "")
+
+    page.wait_for_function(
+        "document.querySelector('#audioStatus').textContent.includes('Warm Pad · Muestra C4')",
+        timeout=5000,
+    )
+    assert "Audio running" in page.locator("#audioStatus").inner_text()
+    page.locator("#stopBtn").click()
+
+    if errors:
+        pytest.fail("Errores del navegador: " + "\n".join(errors))

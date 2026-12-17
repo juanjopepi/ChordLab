@@ -6,6 +6,8 @@ La aplicación es estática y autocontenida: no necesita servidor propio, base d
 
 ## Funcionalidades
 
+- **Warm Pad sampleado (0.18):** nuevo instrumento polifónico basado en una muestra C4 proporcionada para el proyecto. Cada voz se transpone de forma independiente para cubrir las notas y octavas del acorde; conserva el glide y utiliza un bucle con crossfade en notas largas. La muestra está en `assets/warm-pad-c4-loop.wav`.
+
 - **Buscador avanzado de acordes (0.17):** búsqueda por nomenclatura completa (`C7(b9)/E`, `F/A`, `Cø7`), sufijos (`maj7`, `m9`), nombres en español (`Do menor séptima`, `dominante b9`) y familia armónica. Los resultados incluyen todas las variantes del catálogo, sin un límite artificial; al seleccionar uno se rellenan raíz, tipo e inversión. Los selectores completos originales siguen disponibles.
 
 - **Constructor visual de acordes:** añade y elimina notas directamente sobre un pentagrama o utiliza el selector cromático.
@@ -39,7 +41,7 @@ No hay `npm install`, proceso de build ni backend.
 
 ## Audio en móviles (iOS y Android)
 
-ChordLab genera el sonido con Web Audio API y no descarga muestras ni archivos de audio externos. Los navegadores móviles aplican políticas de reproducción: el audio debe iniciarse a partir de una acción explícita del usuario. Por eso, los botones **Reproducir** y **Probar / activar audio** solicitan la reanudación del `AudioContext` directamente durante el toque.
+ChordLab genera el sonido mediante Web Audio API. Los instrumentos sintetizados no requieren archivos externos; el instrumento Warm Pad descarga una única muestra WAV desde la carpeta `assets/` del propio sitio. Los navegadores móviles aplican políticas de reproducción: el audio debe iniciarse a partir de una acción explícita del usuario. Por eso, los botones **Reproducir** y **Probar / activar audio** solicitan la reanudación del `AudioContext` directamente durante el toque.
 
 - En Safari para iPhone/iPad y Chrome para Android, abre la página y toca **Probar / activar audio**. Debes escuchar un tono breve y el estado debe indicar `Audio activo (running)`. Después puedes reproducir acordes y progresiones normalmente.
 - Si vuelves a la pestaña después de cambiar de aplicación, bloquear el dispositivo o recibir una llamada, el sistema puede suspender o interrumpir el contexto. Toca de nuevo **Probar / activar audio** o **Reproducir**.
@@ -59,6 +61,14 @@ El repositorio está preparado para publicar el archivo `index.html` desde la ra
 5. GitHub Pages publicará la aplicación en la URL que indique esa sección. Para un repositorio normal suele tener el formato `https://USUARIO.github.io/REPOSITORIO/`.
 
 No se necesita configurar un workflow de compilación porque la aplicación ya está lista para servirse como sitio estático.
+
+## Instrumento Warm Pad (muestra C4)
+
+- `Warm Pad · Muestra C4` es un instrumento sampleado polifónico derivado de una grabación de una sola nota C4.
+- Cada nota de un acorde utiliza su propia instancia de `AudioBufferSourceNode`, transpuesta respecto a C4 mediante `playbackRate`; las voces se pueden mantener y deslizar entre acordes sin volver a disparar el ataque en cada pulso.
+- El archivo incluye el ataque de la grabación y una región de sustain con crossfade para bucles largos. El final de cada voz se controla con una envolvente de liberación.
+- El rango práctico de transposición es amplio, pero una sola muestra no conserva exactamente el mismo carácter tímbrico en todas las octavas. Para mejorar la fidelidad se pueden añadir muestras adicionales en otros registros en una futura iteración.
+- La muestra se carga desde `assets/warm-pad-c4-loop.wav` y se decodifica localmente en el navegador; no se envía a ningún servidor.
 
 ## Importación y exportación MIDI
 

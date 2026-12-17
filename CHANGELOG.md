@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.18 — Warm Pad sampleado
+
+- Nuevo instrumento polifónico `Warm Pad · Muestra C4`, basado en la grabación C4 proporcionada para ChordLab.
+- Añadido `assets/warm-pad-c4-loop.wav`, con ataque original y región de sustain preparada con crossfade para bucles largos.
+- Cada voz se reproduce desde su propio `AudioBufferSourceNode`; la transposición por `playbackRate` mantiene las octavas y permite glide entre acordes.
+- Envolvente de ataque breve para evitar clicks sin re-disparar el ataque en cada cambio de acorde, y release suave al terminar cada voz.
+- Carga y decodificación bajo demanda; el resto de instrumentos sintetizados no cambia.
+- Las pruebas ahora sirven la aplicación por HTTP local para verificar la carga del recurso de audio.
+
+
 ## 0.17 — Buscador avanzado de acordes
 
 - Búsqueda por nomenclatura completa, sufijos, notas en el bajo e inversiones (por ejemplo, `C7(b9)/E` y `F/A`).

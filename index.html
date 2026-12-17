@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#10131c" />
-  <title>ChordLab 0.17 — Buscador de acordes</title>
+  <title>ChordLab 0.18 — Warm Pad sampleado</title>
   <style>
     :root {
       color-scheme: dark;
@@ -445,6 +445,7 @@
                 <option value="electric">Piano eléctrico</option>
                 <option value="organ">Órgano</option>
                 <option value="pad">Synth pad</option>
+                <option value="warmPad">Warm Pad · Muestra C4</option>
                 <option value="pluck">Pluck</option>
                 <option value="lead">Synth lead</option>
               </select>
@@ -521,7 +522,7 @@
       </aside>
     </div>
 
-    <p class="footer-note">ChordLab 0.17: buscador avanzado y biblioteca de acordes predefinidos por tipo e inversión, importación y exportación MIDI, activación y diagnóstico de audio móvil; editor de pentagrama con registro C0–B8, notas duplicadas por octava, reconocimiento armónico e inversiones, duraciones individuales y Live Score sincronizado. La disposición de voces del pentagrama es una sugerencia de conducción armónica, no una transcripción de una partitura editorial.</p>
+    <p class="footer-note">ChordLab 0.18: incluye Warm Pad sampleado a partir de una muestra C4, además del buscador avanzado, biblioteca armónica, MIDI, audio móvil, editor de pentagrama C0–B8, inversiones, voces duplicadas y Live Score. La disposición de voces es una sugerencia de conducción armónica, no una transcripción editorial.</p>
   </main>
 
   <dialog class="midi-dialog" id="midiImportDialog" aria-labelledby="midiImportDialogTitle">
@@ -642,6 +643,9 @@
         progression: [],
         playing: false,
         audioContext: null,
+        warmPadBuffer: null,
+        warmPadBufferContext: null,
+        warmPadBufferPromise: null,
         activeOscillators: new Set(),
         playbackTimer: null,
         visualizer: {
@@ -1822,11 +1826,152 @@
         electric: { wave: 'sine',     attack: 0.012, decay: 0.28, sustain: 0.16,  release: 0.38, cutoff: 5200, peak: 0.25 },
         organ:    { wave: 'sine',     attack: 0.025, decay: 0.08, sustain: 0.78,  release: 0.12, cutoff: 6200, peak: 0.14 },
         pad:      { wave: 'sawtooth', attack: 0.30,  decay: 0.28, sustain: 0.55,  release: 0.55, cutoff: 1700, peak: 0.105 },
+        // Metadatos de envolvente para la temporización del glide. El audio real
+        // de Warm Pad procede del sample C4, no de un oscilador.
+        warmPad:  { wave: 'sample',   attack: 0.62,  decay: 0.18, sustain: 0.82,  release: 1.05, cutoff: 9000, peak: 0.72 },
         pluck:    { wave: 'triangle', attack: 0.004, decay: 0.19, sustain: 0.012, release: 0.17, cutoff: 4800, peak: 0.26 },
         lead:     { wave: 'sawtooth', attack: 0.025, decay: 0.12, sustain: 0.58,  release: 0.22, cutoff: 3000, peak: 0.13 }
       };
 
       function midiToFrequency(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+      // Warm Pad: muestra propia de C4. El WAV conserva el ataque original y
+      // contiene una región de sustain con crossfade preparada para bucles largos.
+      const WARM_PAD_SAMPLE = {
+        url: './assets/warm-pad-c4-loop.wav',
+        rootMidi: 60, // C4
+        loopStart: 4.02,
+        loopEnd: 6.65,
+        outputGain: 0.72,
+        attack: 0.075,
+        release: 1.02
+      };
+
+      async function ensureWarmPadSample(ctx) {
+        if (state.warmPadBuffer && state.warmPadBufferContext === ctx) return state.warmPadBuffer;
+        if (state.warmPadBufferPromise && state.warmPadBufferContext === ctx) return state.warmPadBufferPromise;
+
+        state.warmPadBuffer = null;
+        state.warmPadBufferContext = ctx;
+        const loadPromise = (async () => {
+          const sampleUrl = new URL(WARM_PAD_SAMPLE.url, document.baseURI).toString();
+          let response;
+          try {
+            response = await fetch(sampleUrl, { cache: 'force-cache' });
+          } catch (error) {
+            throw new Error('No se pudo descargar Warm Pad. Comprueba la conexión o ejecuta ChordLab mediante HTTP/HTTPS (por ejemplo, GitHub Pages o «python -m http.server»); abrir index.html como file:// no permite cargar muestras externas.');
+          }
+          if (!response.ok) throw new Error(`No se pudo cargar Warm Pad (HTTP ${response.status}). Comprueba que existe assets/warm-pad-c4-loop.wav en el repositorio.`);
+          const encoded = await response.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(encoded.slice(0));
+          if (decoded.duration < WARM_PAD_SAMPLE.loopEnd - 0.05) {
+            throw new Error('La muestra Warm Pad está incompleta o no contiene la región de sustain esperada.');
+          }
+          if (ctx !== state.audioContext || ctx.state === 'closed') {
+            throw new Error('La sesión de audio cambió mientras se cargaba Warm Pad. Vuelve a pulsar Reproducir.');
+          }
+          state.warmPadBuffer = decoded;
+          return decoded;
+        })();
+        state.warmPadBufferPromise = loadPromise;
+        try {
+          return await loadPromise;
+        } catch (error) {
+          if (state.warmPadBufferContext === ctx) {
+            state.warmPadBuffer = null;
+            state.warmPadBufferPromise = null;
+          }
+          throw error;
+        } finally {
+          if (state.warmPadBufferContext === ctx) state.warmPadBufferPromise = null;
+        }
+      }
+
+      function samplePlaybackRateForMidi(midi) {
+        return Math.pow(2, (midi - WARM_PAD_SAMPLE.rootMidi) / 12);
+      }
+
+      function scheduleWarmPadSustainedVoice(points, startStep, endStep, start, timeline, transitionGlideSecondsByTarget, velocity = 0.7, isFinalVoice = false) {
+        if (!points.length || endStep <= startStep) return;
+        const ctx = state.audioContext;
+        const sample = state.warmPadBuffer;
+        if (!sample) throw new Error('La muestra Warm Pad no está cargada. Vuelve a reproducir para cargarla.');
+
+        const source = ctx.createBufferSource();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        source.buffer = sample;
+        source.loop = true;
+        source.loopStart = Math.min(WARM_PAD_SAMPLE.loopStart, Math.max(0, sample.duration - 0.1));
+        source.loopEnd = Math.min(WARM_PAD_SAMPLE.loopEnd, sample.duration);
+
+        const startBeat = timeline.startBeats[startStep] ?? 0;
+        const endBeat = timeline.startBeats[endStep] ?? timeline.totalBeats;
+        const voiceStart = start + startBeat * timeline.secondsPerBeat;
+        const voiceEnd = start + endBeat * timeline.secondsPerBeat;
+        const firstRate = samplePlaybackRateForMidi(points[0].midi);
+        source.playbackRate.setValueAtTime(firstRate, voiceStart);
+
+        for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
+          const point = points[pointIndex];
+          const targetBeat = timeline.startBeats[point.step] ?? 0;
+          const glideSeconds = transitionGlideSecondsByTarget[point.step] || 0;
+          const transitionAt = start + targetBeat * timeline.secondsPerBeat - glideSeconds;
+          const fromRate = samplePlaybackRateForMidi(points[pointIndex - 1].midi);
+          const toRate = samplePlaybackRateForMidi(point.midi);
+          source.playbackRate.setValueAtTime(fromRate, Math.max(voiceStart, transitionAt));
+          if (glideSeconds > 0.004 && Math.abs(fromRate - toRate) > 0.0005) {
+            source.playbackRate.exponentialRampToValueAtTime(
+              toRate,
+              transitionAt + Math.min(glideSeconds, timeline.durationSeconds[point.step - 1] * 0.92)
+            );
+          } else {
+            source.playbackRate.setValueAtTime(toRate, Math.max(voiceStart, transitionAt) + 0.002);
+          }
+        }
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(WARM_PAD_SAMPLE.cutoff || 9000, voiceStart);
+        filter.Q.setValueAtTime(0.55, voiceStart);
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        const peak = WARM_PAD_SAMPLE.outputGain * velocity;
+        const release = isFinalVoice ? WARM_PAD_SAMPLE.release : 0.62;
+        gain.gain.setValueAtTime(0.0001, voiceStart);
+        // El propio sample contiene un ataque de pad progresivo; esta rampa corta
+        // solo evita clicks y no vuelve a atacar en cada cambio de acorde.
+        gain.gain.linearRampToValueAtTime(peak, voiceStart + WARM_PAD_SAMPLE.attack);
+        gain.gain.setTargetAtTime(0.0001, voiceEnd, Math.max(0.08, release / 3));
+
+        source._chordLabGain = gain;
+        state.activeOscillators.add(source);
+        source.onended = () => {
+          state.activeOscillators.delete(source);
+          try { source.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+        };
+        source.start(voiceStart, 0);
+        source.stop(voiceEnd + release + 0.09);
+      }
+
+      function scheduleWarmPadProgression(voiceData, timeline, start, transitionGlideSecondsByTarget) {
+        const chordCount = voiceData.length;
+        const lanes = buildVoiceLanes(voiceData);
+        lanes.forEach((lane, index) => {
+          scheduleWarmPadSustainedVoice(
+            lane.points, lane.startStep, lane.endStep, start, timeline,
+            transitionGlideSecondsByTarget, index === 0 ? 0.78 : 0.66,
+            lane.endStep === chordCount
+          );
+        });
+        // Se mantiene el refuerzo grave del motor original, también sampleado.
+        const bassPoints = voiceData.map((entry, step) => ({ step, midi: entry.midis[0] - 12 }));
+        if (bassPoints.length && voiceData.every(entry => entry.midis.length >= 3)) {
+          scheduleWarmPadSustainedVoice(bassPoints, 0, chordCount, start, timeline, transitionGlideSecondsByTarget, 0.30, true);
+        }
+        return WARM_PAD_SAMPLE.release;
+      }
+
       function chordMidis(chord) {
         const root = chord.root ?? chord.notes[0];
         if (Array.isArray(chord.pitchVoices) && chord.pitchVoices.length && chord.pitchVoices.every(pitch => pitch && Number.isFinite(pitch.midi))) {
@@ -2080,6 +2225,9 @@
       }
 
       function scheduleLegatoProgression(voiceData, timeline, start, transitionGlideSecondsByTarget, presetKey) {
+        if (presetKey === 'warmPad') {
+          return scheduleWarmPadProgression(voiceData, timeline, start, transitionGlideSecondsByTarget);
+        }
         const chordCount = voiceData.length;
         const lanes = buildVoiceLanes(voiceData);
         lanes.forEach((lane, index) => {
@@ -2484,6 +2632,11 @@
         let ctx;
         try {
           ctx = await ensureAudioContext();
+          if ($('instrumentSelect').value === 'warmPad') {
+            $('audioStatus').textContent = 'Cargando Warm Pad…';
+            await ensureWarmPadSample(ctx);
+            if (ctx.state !== 'running') throw new Error(`El audio se ha interrumpido durante la carga de Warm Pad (${ctx.state}). Vuelve a pulsar Reproducir.`);
+          }
         } catch (error) {
           $('audioStatus').textContent = error.message;
           $('scoreStatus').textContent = 'No se pudo iniciar el audio.';
@@ -2541,7 +2694,7 @@
       }
 
       function presetLabel(key) {
-        return ({ piano: 'Piano suave', electric: 'Piano eléctrico', organ: 'Órgano', pad: 'Synth pad', pluck: 'Pluck', lead: 'Synth lead' })[key] || key;
+        return ({ piano: 'Piano suave', electric: 'Piano eléctrico', organ: 'Órgano', pad: 'Synth pad', warmPad: 'Warm Pad · Muestra C4', pluck: 'Pluck', lead: 'Synth lead' })[key] || key;
       }
 
       function stopPlayback(showStatus = true) {
